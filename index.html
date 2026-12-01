@@ -1158,6 +1158,15 @@ html body #splash .sp-a{display:none!important}
 html body #splash .sp-b{animation:spB .45s cubic-bezier(.3,.7,.2,1) .05s both!important}
 #upd{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(96px + env(safe-area-inset-bottom,0px));z-index:120;display:flex;align-items:center;gap:12px;padding:8px 8px 8px 18px;border-radius:999px;background:#0f2d24;color:#fff;font:600 .85rem var(--sans,system-ui);box-shadow:0 8px 24px rgba(0,0,0,.28)}
 #upd button{border:0;border-radius:999px;padding:9px 16px;background:#37e3b0;color:#04302a;font:700 .85rem var(--sans,system-ui);cursor:pointer}
+</style><style id="liquidlite">
+/* extra light glass: almost clear, hairline edge, barely any shadow */
+:root{--lg-tint:rgba(255,255,255,.035);--lg-tint2:rgba(255,255,255,.01);--lg-chip-edge:rgba(255,255,255,.16);--lg-shadow:rgba(0,0,0,.08)}
+:root[data-theme="light"]{--lg-tint:rgba(255,255,255,.09);--lg-tint2:rgba(255,255,255,.03);--lg-chip-edge:rgba(255,255,255,.55);--lg-shadow:rgba(20,50,40,.07)}
+html body #topwrap #topbar::before,html body #topwrap #topbar .tr .ib,html body #dock{
+ -webkit-backdrop-filter:blur(3px) saturate(1.1)!important;backdrop-filter:blur(3px) saturate(1.1)!important;
+ box-shadow:inset 0 0 0 1px var(--lg-chip-edge),inset 0 1px 0 rgba(255,255,255,.22),0 2px 8px var(--lg-shadow)!important}
+html body #topwrap #topbar::after{opacity:.08!important}
+html body #dock::before{opacity:.06!important}
 </style>
 
 

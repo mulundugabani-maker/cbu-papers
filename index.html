@@ -1177,6 +1177,12 @@ html body #dock a:not([aria-current="page"]){background:transparent!important}
 /* page change: simple fade only (no sliding layers), avoids half-painted screens on some phones */
 @keyframes snfade{from{opacity:0}to{opacity:1}}
 main#app>*{animation:snfade .18s ease-out backwards!important;animation-delay:0s!important;transform:none!important;will-change:auto!important}
+</style><style id="simple">
+/* simple display: no animations, transitions or shadows. Keeps drawing cheap so phones do not show garbled patches */
+main#app,main#app *,#topwrap,#topwrap *,#dock,#dock *{animation:none!important;transition:none!important;box-shadow:none!important;text-shadow:none!important;filter:none!important;will-change:auto!important}
+html body #topwrap #topbar::before,html body #topwrap #topbar .tr .ib,html body #dock{box-shadow:inset 0 0 0 1px var(--lg-chip-edge)!important}
+html body #topwrap #topbar::after{display:none!important}
+.cat,.card,.panel,.stat,.chip{-webkit-backdrop-filter:none!important;backdrop-filter:none!important}
 </style>
 
 

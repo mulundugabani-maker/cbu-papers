@@ -3454,12 +3454,20 @@ route();
 /* Paste your Supabase project URL and anon (publishable) key here. */
 const SUPABASE_URL = "https://gixofqpdnjuhegexgdqw.supabase.co";
 const SUPABASE_ANON_KEY = "sb_publishable_nZAPtnPAGXzPA9rTWMEolg_lMKVPN37";
+/* Extra paper storage on Cloudflare R2. Paste your Worker address here (see SETUP.md). Leave empty to keep using Supabase only. */
+const R2_WORKER_URL = "https://study-nest-papers.lembawrite.workers.dev";
+const isR2 = p => String(p).startsWith('r2:');
 if (window.FB === undefined) {
   if (SUPABASE_URL.startsWith('PASTE') || SUPABASE_ANON_KEY.startsWith('PASTE')) { window.FB = false; }
   else {
     try {
       const {createClient} = await import('https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.119.0/+esm');
       const sb = createClient(SUPABASE_URL, SUPABASE_ANON_KEY, {auth:{persistSession:true, autoRefreshToken:true}});
+      const r2Url = p => R2_WORKER_URL.replace(/\/+$/, '') + '/f/' + p.slice(3).split('/').map(encodeURIComponent).join('/');
+      const r2Auth = async () => { const { data } = await sb.auth.getSession(); return { Authorization: 'Bearer ' + (data.session ? data.session.access_token : '') }; };
+      const r2Get = async p => { const r = await fetch(r2Url(p), { headers: await r2Auth() }); if (!r.ok) throw new Error('Could not open the paper (' + r.status + ')'); return new Uint8Array(await r.arrayBuffer()); };
+      const r2Put = async (p, file, ct) => { const r = await fetch(r2Url(p), { method:'PUT', headers: { ...(await r2Auth()), 'Content-Type': ct }, body: file }); if (!r.ok) throw new Error('Upload failed (' + r.status + ')'); };
+      const r2Del = async p => { const r = await fetch(r2Url(p), { method:'DELETE', headers: await r2Auth() }); if (!r.ok) throw new Error('Delete failed (' + r.status + ')'); };
       const D = t => t ? new Date(t) : null;
       /* One device per student: the first device to sign in is remembered on the server; admins are exempt. */
       const devId = () => { try { let d = localStorage.getItem('sn-device'); if (!d) { d = (crypto.randomUUID ? crypto.randomUUID() : Date.now() + '-' + Math.random().toString(36).slice(2)); localStorage.setItem('sn-device', d); } return d; } catch(e) { return window.__snDev || (window.__snDev = 'tmp-' + Math.random().toString(36).slice(2)); } };
@@ -3528,24 +3536,25 @@ if (window.FB === undefined) {
           if (r.data && r.data.error) throw new Error(r.data.error);
           return r.data;
         },
-        async getPdfUrl(path){ const r = ok(await sb.storage.from('papers').createSignedUrl(path, 900)); return r.signedUrl; },
+        async getPdfUrl(path){ if (isR2(path)) throw new Error('r2'); const r = ok(await sb.storage.from('papers').createSignedUrl(path, 900)); return r.signedUrl; },
         async uploadAsset(path, blob){ const up = await sb.storage.from('assets').upload(path, blob, {contentType: blob.type || 'image/jpeg', upsert:true, cacheControl:'31536000'}); if (up.error) throw up.error; return true; },
-        async getPdf(path){ const b = ok(await sb.storage.from('papers').download(path)); return new Uint8Array(await b.arrayBuffer()); },
+        async getPdf(path){ if (isR2(path)) return await r2Get(path); const b = ok(await sb.storage.from('papers').download(path)); return new Uint8Array(await b.arrayBuffer()); },
         async createPayment(uid, email, reference, amount){ ok(await sb.from('payments').insert({user_id:uid, email, reference, amount:amount || ''})); },
         async myPayments(uid){ return ok(await sb.from('payments').select('*').eq('user_id', uid)).map(r => ({id:r.id, reference:r.reference, status:r.status, createdAt:D(r.created_at)})); },
         async addPaper(file, meta, onProgress){
-          const path = meta.code.replace(/\s+/g, '') + '/' + Date.now() + '-' + file.name.replace(/[^\w.\-]+/g, '_');
+          let path = meta.code.replace(/\s+/g, '') + '/' + Date.now() + '-' + file.name.replace(/[^\w.\-]+/g, '_');
+          const toR2 = !!R2_WORKER_URL; if (toR2) path = 'r2:' + path;
           if (onProgress) onProgress(0.1);
           const ext = (file.name.match(/\.([a-z0-9]+)$/i) || ['',''])[1].toLowerCase();
           const ct = {pdf:'application/pdf', docx:'application/vnd.openxmlformats-officedocument.wordprocessingml.document', pptx:'application/vnd.openxmlformats-officedocument.presentationml.presentation'}[ext] || 'application/pdf';
-          const up = await sb.storage.from('papers').upload(path, file, {contentType:ct, upsert:false});
-          if (up.error) throw up.error;
+          if (toR2) await r2Put(path, file, ct); else { const up = await sb.storage.from('papers').upload(path, file, {contentType:ct, upsert:false});
+          if (up.error) throw up.error; }
           if (onProgress) onProgress(0.9);
           const ins = await sb.from('papers').insert({code:meta.code, year:meta.year, type:meta.type, title:meta.title, path, size:meta.origSize || file.size});
-          if (ins.error) { await sb.storage.from('papers').remove([path]); throw ins.error; }
+          if (ins.error) { if (toR2) { try { await r2Del(path); } catch(e) {} } else await sb.storage.from('papers').remove([path]); throw ins.error; }
         },
         async updatePaper(id, patch){ ok(await sb.from('papers').update(patch).eq('id', id)); },
-        async deletePaper(p){ try { await sb.storage.from('papers').remove([p.path]); } catch(e) {} ok(await sb.from('papers').delete().eq('id', p.id)); },
+        async deletePaper(p){ try { if (isR2(p.path)) await r2Del(p.path); else await sb.storage.from('papers').remove([p.path]); } catch(e) {} ok(await sb.from('papers').delete().eq('id', p.id)); },
         async listPayments(){ return (await all('payments', q => q)).map(r => ({id:r.id, uid:r.user_id, email:r.email, reference:r.reference, amount:r.amount, status:r.status, createdAt:D(r.created_at)})); },
         async approvePayment(pay, months){
           const r = ok(await sb.from('students').select('paid_until').eq('user_id', pay.uid).maybeSingle());

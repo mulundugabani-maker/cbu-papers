@@ -1542,6 +1542,18 @@ async function aiCapture(box){
   let text = ''; try { text = (await page.getTextContent()).items.map(i => i.str).join(' ').replace(/\s+/g, ' ').trim().slice(0, 6000); } catch (e) {}
   return {n, img, text, total: box._doc.numPages};
 }
+
+/* Reads a picture-only page with free text recognition, so the AI can answer about scanned papers. */
+async function aiOcr(box, n){
+  box._ocr = box._ocr || {}; if (box._ocr[n] != null) return box._ocr[n];
+  await loadScript('https://cdn.jsdelivr.net/npm/tesseract.js@5.1.1/dist/tesseract.min.js');
+  if (!window.__snOcr) window.__snOcr = await Tesseract.createWorker('eng');
+  const page = await box._doc.getPage(n), v1 = page.getViewport({scale:1}), v = page.getViewport({scale:Math.min(2.5, 1600 / v1.width)});
+  const cv = document.createElement('canvas'); cv.width = Math.round(v.width); cv.height = Math.round(v.height);
+  const g = cv.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, cv.width, cv.height); await page.render({canvasContext:g, viewport:v}).promise;
+  let t = ''; try { t = ((await window.__snOcr.recognize(cv)).data.text || '').replace(/[ \t]+/g, ' ').trim().slice(0, 6000); } catch (e) {}
+  cv.width = cv.height = 0; box._ocr[n] = t; return t;
+}
 function attachAI(box, cc, p){
   killAI();
   const SP = '<svg viewBox="0 0 24 24"><path d="M12 2l2.4 6.6L21 11l-6.6 2.4L12 20l-2.4-6.6L3 11l6.6-2.4z"/></svg>', SD = '<svg viewBox="0 0 24 24"><path d="M3 20l18-8L3 4v6l11 2-11 2z"/></svg>';
@@ -1560,11 +1572,11 @@ function attachAI(box, cc, p){
     busy = true; const th = add('ai load', 'Reading the page…');
     try {
       if (!window.FB || !window.FB.askAI) throw new Error('AI is not available right now.');
-      const cap = await aiCapture(box); ov.querySelector('#aipg').textContent = 'Page ' + cap.n + ' of ' + cap.total;
+      const cap = await aiCapture(box); ov.querySelector('#aipg').textContent = 'Page ' + cap.n + ' of ' + cap.total; if (cap.text.length < 40) { th.textContent = 'This page is a picture. Reading it, please wait…'; cap.text = await aiOcr(box, cap.n); }
       const body = {q:text, page:cap.n, total:cap.total, title:cc.code + ' · ' + cc.name + ' · ' + p.type + ' ' + p.yr, text:cap.text, history:hist.slice(-6)};
-      if (cap.n !== last && cap.text.length < 600) body.img = cap.img;
+      
       const r = await window.FB.askAI(body), ans = String((r && r.answer) || '').trim() || 'I could not get an answer. Try again.';
-      th.className = 'ai-b ai'; th.innerHTML = aiFmt(ans); hist.push({role:'user', text}, {role:'model', text:ans}); last = cap.n; aiBump();
+      th.className = 'ai-b ai'; th.innerHTML = aiFmt(ans) + (r && r.by === 'cloudflare' && isAdmin() ? '<div class="small" style="margin-top:6px;opacity:.7">Answered by the free Cloudflare AI</div>' : ''); hist.push({role:'user', text}, {role:'model', text:ans}); last = cap.n; aiBump();
     } catch (e) { th.className = 'ai-b ai err'; th.textContent = (e && e.message) || 'Could not reach the AI. Try again.'; }
     busy = false; m.scrollTop = m.scrollHeight;
   };
@@ -1572,6 +1584,56 @@ function attachAI(box, cc, p){
     const b = document.createElement('button'); b.type = 'button'; b.textContent = l; b.onclick = () => send(t); ov.querySelector('#aic').appendChild(b);
   });
   ov.querySelector('#ais').onclick = () => send(q.value);
+}
+/* ----- Make notes (admin): reads the text of a paper, uses OCR on pages with no text, and lets you save it as notes ----- */
+function attachNotes(box, cc, p){
+  const bt = document.createElement('button'); bt.type = 'button'; bt.className = 'btn'; bt.id = 'mknotes'; bt.style.margin = '0 0 10px'; bt.textContent = 'Make notes from this paper';
+  box.insertAdjacentElement('beforebegin', bt);
+  const SK = 'sn_mynotes', rd = () => { try { return JSON.parse(localStorage.getItem(SK) || '[]'); } catch (e) { return []; } }, wr = a => { try { localStorage.setItem(SK, JSON.stringify(a)); return true; } catch (e) { return false; } };
+  const title = cc.code + ' ' + cc.name + ' · ' + p.type + ' ' + p.yr;
+  bt.onclick = () => {
+    const ov = document.createElement('div'); ov.className = 'ai-ov open';
+    ov.innerHTML = '<div class="ai-sh" role="dialog" aria-label="Make notes"><div class="ai-h"><div><b>Make notes</b><small id="mnst">Starting…</small></div><button type="button" class="ai-x" aria-label="Close">×</button></div>'
+      + '<div style="padding:0 14px;flex:1;display:flex;flex-direction:column;min-height:0"><textarea id="mnt" style="flex:1;min-height:0;width:100%;resize:none;padding:12px;border-radius:14px;border:1px solid var(--line);background:var(--bg);color:var(--fg);font:inherit;font-size:.9rem" placeholder="The notes will appear here. You can edit them."></textarea></div>'
+      + '<div class="btnrow" style="padding:10px 14px;flex-wrap:wrap;gap:8px"><button class="btn pri" id="mnsv" type="button">Save on this phone</button><button class="btn" id="mncp" type="button">Copy</button><button class="btn" id="mndl" type="button">Download</button><button class="btn" id="mnls" type="button">My saved notes</button></div></div>';
+    document.body.appendChild(ov); aiEls.push(ov);
+    const ta = ov.querySelector('#mnt'), st = ov.querySelector('#mnst'); let stop = false;
+    const close = () => { stop = true; ov.remove(); };
+    ov.querySelector('.ai-x').onclick = close; ov.addEventListener('click', e => { if (e.target === ov) close(); });
+    ov.querySelector('#mncp').onclick = async () => { try { await navigator.clipboard.writeText(ta.value); uiToast('Copied'); } catch (e) { ta.select(); uiToast('Select and copy'); } };
+    ov.querySelector('#mndl').onclick = () => {
+      const html = '<html><meta charset="utf-8"><body><h2>' + esc(title) + '</h2>' + esc(ta.value).replace(/\n/g, '<br>') + '</body></html>';
+      const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob(['\ufeff', html], {type:'application/msword'})); a.download = (cc.code + '-notes').replace(/[^\w-]+/g, '_') + '.doc'; document.body.appendChild(a); a.click(); a.remove();
+    };
+    ov.querySelector('#mnsv').onclick = () => { if (!ta.value.trim()) return uiToast('Nothing to save yet'); const a = rd(); a.unshift({t:title, d:new Date().toISOString().slice(0, 10), x:ta.value}); uiToast(wr(a.slice(0, 40)) ? 'Saved on this phone' : 'Phone storage is full'); };
+    ov.querySelector('#mnls').onclick = () => {
+      const a = rd(); if (!a.length) return uiToast('No saved notes yet');
+      ta.value = ''; st.textContent = 'Saved notes. Tap one to open it.';
+      const list = document.createElement('div'); list.style.cssText = 'position:absolute;inset:60px 14px 70px;overflow:auto;background:var(--surface);z-index:2';
+      a.forEach((n, i) => { const r = document.createElement('div'); r.style.cssText = 'display:flex;gap:8px;align-items:center;padding:10px 0;border-bottom:1px solid var(--line)'; r.innerHTML = '<button type="button" class="linkbtn" style="flex:1;text-align:left">' + esc(n.t) + ' <small>' + esc(n.d) + '</small></button><button type="button" class="btn">Delete</button>'; r.firstChild.onclick = () => { ta.value = n.x; list.remove(); }; r.lastChild.onclick = () => { const b = rd(); b.splice(i, 1); wr(b); r.remove(); }; list.appendChild(r); });
+      ov.querySelector('.ai-sh').style.position = 'relative'; ov.querySelector('.ai-sh').appendChild(list);
+    };
+    (async () => {
+      const doc = box._doc, n = doc.numPages; let out = title + '\n', ocr = null, used = 0;
+      for (let i = 1; i <= n && !stop; i++) {
+        st.textContent = 'Reading page ' + i + ' of ' + n + (used ? ' (' + used + ' needed OCR)' : '');
+        const page = await doc.getPage(i); let txt = '';
+        try { const tc = await page.getTextContent(); txt = tc.items.map(t => t.str + (t.hasEOL ? '\n' : ' ')).join('').replace(/[ \t]+/g, ' ').replace(/ ?\n ?/g, '\n').trim(); } catch (e) {}
+        if (txt.length < 40) {
+          try {
+            if (!ocr) { st.textContent = 'Loading the reader for blurry pages…'; await loadScript('https://cdn.jsdelivr.net/npm/tesseract.js@5.1.1/dist/tesseract.min.js'); ocr = await Tesseract.createWorker('eng'); }
+            const v1 = page.getViewport({scale:1}), v = page.getViewport({scale:Math.min(2.5, 1600 / v1.width)}), cv = document.createElement('canvas'); cv.width = Math.round(v.width); cv.height = Math.round(v.height);
+            const g = cv.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, cv.width, cv.height); await page.render({canvasContext:g, viewport:v}).promise;
+            st.textContent = 'Reading page ' + i + ' of ' + n + ' (blurry page, a bit slower)';
+            txt = ((await ocr.recognize(cv)).data.text || '').trim(); used++; cv.width = cv.height = 0;
+          } catch (e) { txt = '(This page could not be read.)'; }
+        }
+        out += '\n— Page ' + i + ' —\n' + (txt || '(No text found on this page.)') + '\n'; ta.value = out; page.cleanup(); await new Promise(r => setTimeout(r, 0));
+      }
+      if (ocr) try { await ocr.terminate(); } catch (e) {}
+      if (!stop) st.textContent = 'Done. Edit if you like, then save or download.';
+    })().catch(() => { st.textContent = 'Something went wrong. Close and try again.'; });
+  };
 }
 function load(k){ try { return new Set(JSON.parse(localStorage.getItem(k)||'[]')); } catch(e){ return new Set(); } }
 function store(k,v){ try { localStorage.setItem(k, JSON.stringify([...v])); } catch(e){} }
@@ -2254,7 +2316,7 @@ async function readScreen(app, id){
       let ok1 = false;
       try { await renderPdf(box, await window.FB.getPdfUrl(p.path), 'STUDY NEST', st, 'Study Nest'); ok1 = true; } catch (e) { box.innerHTML = ''; }
       if (!ok1) { st.textContent = 'Downloading…'; await renderPdf(box, await window.FB.getPdf(p.path), 'STUDY NEST', st, 'Study Nest'); }
-      if (box._doc && box.isConnected) attachAI(box, cc, p);
+      if (box._doc && box.isConnected) attachAI(box, cc, p); if (box._doc && box.isConnected && isAdmin()) attachNotes(box, cc, p);
     }
   } catch(e) {
     if (box.isConnected) { st.innerHTML = 'Could not open this paper. <button class="linkbtn" id="rtry">Try again</button>'; $('#rtry').onclick = () => readScreen(app, id); }
@@ -2295,7 +2357,7 @@ async function pageCount(file){ const lib = await loadPdfJs(); const d = await l
    Fast version: skips small files, tests 3 pages first and gives up at once if the file would not get clearly smaller,
    then redraws two pages at a time and lets the screen breathe between pages. */
 async function shrinkPdf(file, say){
-  if (file.size < 400 * 1024) return file;
+  if (file.size < 3 * 1024 * 1024) return file;   /* only shrink files above 3 MB */
   const [lib, PL] = await Promise.all([loadPdfJs(), loadPdfLib()]);
   const src = await lib.getDocument({data:new Uint8Array(await file.arrayBuffer())}).promise;
   const n = src.numPages, big = n > 100, target = big ? 900 : 1200, q = big ? 0.5 : 0.6;
@@ -2371,7 +2433,7 @@ function admAdd(box){
     <p class="small" id="ashare"></p>
     <label class="lbl">Files: PDF, Word (.docx) or PowerPoint (.pptx). You can pick many. The app reads inside each one to label it (exam, notes, tutorial, solutions…) and name it by its topic. Check the labels before uploading.<input id="af" type="file" accept=".pdf,.docx,.pptx,application/pdf,application/vnd.openxmlformats-officedocument.wordprocessingml.document,application/vnd.openxmlformats-officedocument.presentationml.presentation" multiple></label>
     <p class="small">Big scanned PDFs are made smaller automatically; PDFs that would not get clearly smaller are left as they are. Files already uploaded are skipped (same file, even if the name is different). Files with the same name but different content are kept. PDFs over ${MAX_PAGES} pages are skipped.</p>
-    <label class="lbl" style="display:flex;gap:8px;align-items:flex-start"><input type="checkbox" id="ashr" checked style="margin-top:3px"><span>Make PDFs over 3 MB smaller before uploading (smaller ones go up as they are). Untick for faster uploads on a slow computer; files then go up as they are.</span></label>
+    <label class="lbl" style="display:flex;gap:8px;align-items:flex-start"><input type="checkbox" id="ashr" checked style="margin-top:3px"><span>Make big PDFs smaller before uploading. Untick for faster uploads on a slow computer; files then go up as they are.</span></label>
     <div id="afl"></div><div class="btnrow"><button class="btn pri" id="aup" disabled>Upload</button></div><p class="msg" id="amsg" role="status"></p></div>
     <div class="sec"><h2>Already in this course</h2></div><div id="aex"></div>`;
   let files = [];
@@ -2485,7 +2547,7 @@ function admAdd(box){
             if (f.file.size > MAX_BYTES) { why.big++; continue; }
             if (ext === 'pdf') {
               try { const pg = f.pages || await pageCount(f.file); if (pg > MAX_PAGES) { why.long++; continue; } } catch(e) {}
-              if (shrinkOn && f.file.size > 3 * 1024 * 1024) try { up = await serial(() => shrinkPdf(f.file, (i, n) => { msg.textContent = label + ': making it smaller, page ' + i + ' of ' + n; })); } catch(e) { up = f.file; }
+              if (shrinkOn) try { up = await serial(() => shrinkPdf(f.file, (i, n) => { msg.textContent = label + ': making it smaller, page ' + i + ' of ' + n; })); } catch(e) { up = f.file; }
             }
             await window.FB.addPaper(up, {code:codeOf(f), year:f.year, type:f.type || 'Other', title:f.title, origSize:f.file.size}, p => { msg.textContent = label + ': uploading (' + Math.round(p * 100) + '%)'; });
             done++;
@@ -3518,23 +3580,17 @@ if (window.FB === undefined) {
         async getConfig(){ const r = ok(await sb.from('config').select('data').eq('id', 1).maybeSingle()); return r ? r.data : {}; },
         async listPapers(){ return (await all('papers', q => q)).map(r => ({id:r.id, code:r.code, year:r.year, type:r.type, title:r.title, path:r.path, size:r.size, createdAt:r.created_at})); },
         async askAI(body){
-          const once = () => Promise.race([sb.functions.invoke('ask-ai', {body}), new Promise((_, rej) => setTimeout(() => rej(new Error('The AI took too long. Check your connection and try again.')), 80000))]);
-          let r = await once();
-          for (let i = 0; i < 1 && r.error && r.error.context && [502, 504].includes(r.error.context.status); i++) {
-            await new Promise(res => setTimeout(res, 1500 * (i + 1)));
-            r = await once();
-          }
-          if (r.error) {
-            console.error('ask-ai', r.error);
-            if (r.error.name === 'FunctionsFetchError') throw new Error('Could not reach the AI. Check your connection and try again.');
-            let m = 'AI is not available right now.'; const c = r.error.context;
-            try { const j = await c.clone().json(); if (j && (j.error || j.message)) m = String(j.error || j.message); }
-            catch (e) { try { const t = await c.text(); if (t) m += ' ' + String(t).slice(0, 140); } catch (e2) {} }
-            if (c && [502, 503, 504].includes(c.status)) m = 'The AI is busy right now. Please try again in a minute.'; else if (c && c.status) m += ' [' + c.status + ']';
-            throw new Error(m);
-          }
-          if (r.data && r.data.error) throw new Error(r.data.error);
-          return r.data;
+          if (!R2_WORKER_URL) throw new Error('AI is not available right now.');
+          const ac = new AbortController(), tm = setTimeout(() => ac.abort(), 70000);
+          let cr;
+          try { cr = await fetch(R2_WORKER_URL.replace(/\/+$/, '') + '/ai', { method:'POST', headers: { ...(await r2Auth()), 'Content-Type': 'application/json' }, body: JSON.stringify(body), signal: ac.signal }); }
+          catch (e) { throw new Error('Could not reach the AI. Check your connection and try again.'); }
+          finally { clearTimeout(tm); }
+          if (cr.status === 401) throw new Error('Please sign in again, then try.');
+          if (cr.status === 403) throw new Error('Your account does not have access yet.');
+          if (cr.status === 422) throw new Error('I could not read any text on this page. Try another page.');
+          if (!cr.ok) throw new Error('The free AI is busy or has reached its limit for today. Please try again later.');
+          return await cr.json();
         },
         async getPdfUrl(path){ if (isR2(path)) throw new Error('r2'); const r = ok(await sb.storage.from('papers').createSignedUrl(path, 900)); return r.signedUrl; },
         async uploadAsset(path, blob){ const up = await sb.storage.from('assets').upload(path, blob, {contentType: blob.type || 'image/jpeg', upsert:true, cacheControl:'31536000'}); if (up.error) throw up.error; return true; },

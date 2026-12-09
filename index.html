@@ -1543,6 +1543,8 @@ async function aiCapture(box){
   return {n, img, text, total: box._doc.numPages};
 }
 
+const AI_CHAT_SYS = 'You are a warm, friendly study partner for Copperbelt University students in Zambia. You can chat normally: greet, answer follow-up questions, explain again more simply, give examples, encourage, and help with any study topic, even when it is not on the page. You are NOT limited to the page: the page text is only context. Use it when the student says "this page", "this question", or asks for answers, summaries or a quiz, and take quiz questions from it. Remember the earlier messages. Keep replies short for simple messages. When solving problems show the working step by step and double-check the arithmetic. Never invent numbers that are not on the page. Do not use LaTeX. Keep any answer under about 500 words.';
+const AI_NOTES_SYS = 'Turn the given text into clear study notes for a university student. Use short headings, bullet points with "- ", key definitions in **bold**, formulas written in plain text, and one short example where it helps. If the text is an exam paper, write notes on the topics being tested and how to approach each kind of question, instead of just copying the questions. Use only the information in the text plus accurate standard facts. Do not invent. Do not use LaTeX. Do not add a greeting or a closing remark. Write only the notes.';
 /* Reads a picture-only page with free text recognition, so the AI can answer about scanned papers. */
 async function aiOcr(box, n){
   box._ocr = box._ocr || {}; if (box._ocr[n] != null) return box._ocr[n];
@@ -1559,7 +1561,7 @@ function attachAI(box, cc, p){
   const SP = '<svg viewBox="0 0 24 24"><path d="M12 2l2.4 6.6L21 11l-6.6 2.4L12 20l-2.4-6.6L3 11l6.6-2.4z"/></svg>', SD = '<svg viewBox="0 0 24 24"><path d="M3 20l18-8L3 4v6l11 2-11 2z"/></svg>';
   const fab = document.createElement('button'); fab.className = 'ai-fab'; fab.innerHTML = SP + '<span>Ask AI</span>';
   const ov = document.createElement('div'); ov.className = 'ai-ov';
-  ov.innerHTML = `<div class="ai-sh" role="dialog" aria-label="Study AI"><div class="ai-h"><div><b>Study AI</b><small id="aipg">Reads the page you are on</small></div><button type="button" class="ai-x" aria-label="Close">×</button></div><div class="ai-m" id="aim"><div class="ai-hi">Scroll to a page, then ask me to answer its questions or explain it.</div></div><div class="ai-ch" id="aic"></div><div class="ai-in"><textarea id="aiq" rows="1" maxlength="600" placeholder="Ask about this page…"></textarea><button type="button" id="ais" aria-label="Send">${SD}</button></div><p class="ai-ft">AI can make mistakes. Check answers with your notes.</p></div>`;
+  ov.innerHTML = `<div class="ai-sh" role="dialog" aria-label="Study AI"><div class="ai-h"><div><b>Study AI</b><small id="aipg">Reads the page you are on</small></div><button type="button" class="ai-x" aria-label="Close">×</button></div><div class="ai-m" id="aim"><div class="ai-hi">Chat with me, or scroll to a page and ask me to explain it or answer its questions.</div></div><div class="ai-ch" id="aic"></div><div class="ai-in"><textarea id="aiq" rows="1" maxlength="600" placeholder="Ask me anything…"></textarea><button type="button" id="ais" aria-label="Send">${SD}</button></div><p class="ai-ft">AI can make mistakes. Check answers with your notes.</p></div>`;
   document.body.append(fab, ov); aiEls.push(fab, ov);
   const m = ov.querySelector('#aim'), q = ov.querySelector('#aiq'), hist = []; let busy = false, last = 0;
   const add = (cls, html) => { const h = m.querySelector('.ai-hi'); if (h) h.remove(); const d = document.createElement('div'); d.className = 'ai-b ' + cls; d.innerHTML = html; m.appendChild(d); m.scrollTop = m.scrollHeight; return d; };
@@ -1572,8 +1574,9 @@ function attachAI(box, cc, p){
     busy = true; const th = add('ai load', 'Reading the page…');
     try {
       if (!window.FB || !window.FB.askAI) throw new Error('AI is not available right now.');
-      const cap = await aiCapture(box); ov.querySelector('#aipg').textContent = 'Page ' + cap.n + ' of ' + cap.total; if (cap.text.length < 40) { th.textContent = 'This page is a picture. Reading it, please wait…'; cap.text = await aiOcr(box, cap.n); }
-      const body = {q:text, page:cap.n, total:cap.total, title:cc.code + ' · ' + cc.name + ' · ' + p.type + ' ' + p.yr, text:cap.text, history:hist.slice(-6)};
+      const cap = await aiCapture(box); ov.querySelector('#aipg').textContent = 'Page ' + cap.n + ' of ' + cap.total; if (cap.text.length < 40 && /page|question|answer|explain|summar|quiz|solve|paper|this|working/i.test(text)) { th.textContent = 'This page is a picture. Reading it, please wait…'; cap.text = await aiOcr(box, cap.n); }
+      if (cap.text.length < 40) cap.text = '(No page text was read for this message. The student may just be chatting, so answer normally.)';
+      const body = {q:text, page:cap.n, total:cap.total, title:cc.code + ' · ' + cc.name + ' · ' + p.type + ' ' + p.yr, text:cap.text, history:hist.slice(-12), sys:AI_CHAT_SYS};
       
       const r = await window.FB.askAI(body), ans = String((r && r.answer) || '').trim() || 'I could not get an answer. Try again.';
       th.className = 'ai-b ai'; th.innerHTML = aiFmt(ans) + (r && r.by === 'cloudflare' && isAdmin() ? '<div class="small" style="margin-top:6px;opacity:.7">Answered by the free Cloudflare AI</div>' : ''); hist.push({role:'user', text}, {role:'model', text:ans}); last = cap.n; aiBump();
@@ -1595,8 +1598,25 @@ function attachNotes(box, cc, p){
     const ov = document.createElement('div'); ov.className = 'ai-ov open';
     ov.innerHTML = '<div class="ai-sh" role="dialog" aria-label="Make notes"><div class="ai-h"><div><b>Make notes</b><small id="mnst">Starting…</small></div><button type="button" class="ai-x" aria-label="Close">×</button></div>'
       + '<div style="padding:0 14px;flex:1;display:flex;flex-direction:column;min-height:0"><textarea id="mnt" style="flex:1;min-height:0;width:100%;resize:none;padding:12px;border-radius:14px;border:1px solid var(--line);background:var(--bg);color:var(--fg);font:inherit;font-size:.9rem" placeholder="The notes will appear here. You can edit them."></textarea></div>'
-      + '<div class="btnrow" style="padding:10px 14px;flex-wrap:wrap;gap:8px"><button class="btn pri" id="mnsv" type="button">Save on this phone</button><button class="btn" id="mncp" type="button">Copy</button><button class="btn" id="mndl" type="button">Download</button><button class="btn" id="mnls" type="button">My saved notes</button></div></div>';
+      + '<div class="btnrow" style="padding:10px 14px;flex-wrap:wrap;gap:8px"><button class="btn pri" id="mnsv" type="button">Save on this phone</button><button class="btn" id="mncp" type="button">Copy</button><button class="btn" id="mndl" type="button">Download</button><button class="btn pri" id="mnai" type="button">Write proper notes with AI</button><button class="btn" id="mnls" type="button">My saved notes</button></div></div>';
     document.body.appendChild(ov); aiEls.push(ov);
+    const pgs = []; let aiBusy = false;
+    ov.querySelector('#mnai').onclick = async () => {
+      if (aiBusy) return; const have = pgs.filter(Boolean).length;
+      if (!have) return uiToast('Wait until the paper has been read');
+      aiBusy = true; const chunks = []; let cur = '', from = 1;
+      pgs.forEach((t, i) => { if (cur && (cur + t).length > 4800) { chunks.push({from, to:i, text:cur}); cur = ''; from = i + 1; } if (t) cur += '\n[Page ' + (i + 1) + ']\n' + t; });
+      if (cur.trim()) chunks.push({from, to:pgs.length, text:cur});
+      let out = 'STUDY NOTES: ' + title + '\n'; ta.value = out;
+      for (let k = 0; k < chunks.length && !stop; k++) {
+        const c = chunks[k]; st.textContent = 'Writing notes with AI: part ' + (k + 1) + ' of ' + chunks.length + '…';
+        try {
+          const r = await window.FB.askAI({q:'Write the study notes for this text.', page:c.from, total:pgs.length, title, text:c.text, history:[], sys:AI_NOTES_SYS});
+          out += '\n' + String((r && r.answer) || '').trim() + '\n'; ta.value = out;
+        } catch (e) { out += '\n(Part ' + (k + 1) + ' could not be written: ' + ((e && e.message) || 'try again') + ')\n'; ta.value = out; break; }
+      }
+      aiBusy = false; if (!stop) st.textContent = 'Notes ready. Edit if you like, then save or download.';
+    };
     const ta = ov.querySelector('#mnt'), st = ov.querySelector('#mnst'); let stop = false;
     const close = () => { stop = true; ov.remove(); };
     ov.querySelector('.ai-x').onclick = close; ov.addEventListener('click', e => { if (e.target === ov) close(); });
@@ -1614,7 +1634,7 @@ function attachNotes(box, cc, p){
       ov.querySelector('.ai-sh').style.position = 'relative'; ov.querySelector('.ai-sh').appendChild(list);
     };
     (async () => {
-      const doc = box._doc, n = doc.numPages; let out = title + '\n', ocr = null, used = 0;
+      const doc = box._doc, n = doc.numPages; let out = title + '\n', ocr = null, used = 0; pgs.length = 0;
       for (let i = 1; i <= n && !stop; i++) {
         st.textContent = 'Reading page ' + i + ' of ' + n + (used ? ' (' + used + ' needed OCR)' : '');
         const page = await doc.getPage(i); let txt = '';
@@ -1628,7 +1648,7 @@ function attachNotes(box, cc, p){
             txt = ((await ocr.recognize(cv)).data.text || '').trim(); used++; cv.width = cv.height = 0;
           } catch (e) { txt = '(This page could not be read.)'; }
         }
-        out += '\n— Page ' + i + ' —\n' + (txt || '(No text found on this page.)') + '\n'; ta.value = out; page.cleanup(); await new Promise(r => setTimeout(r, 0));
+        pgs[i-1] = txt || ''; out += '\n— Page ' + i + ' —\n' + (txt || '(No text found on this page.)') + '\n'; ta.value = out; page.cleanup(); await new Promise(r => setTimeout(r, 0));
       }
       if (ocr) try { await ocr.terminate(); } catch (e) {}
       if (!stop) st.textContent = 'Done. Edit if you like, then save or download.';
@@ -3590,7 +3610,7 @@ if (window.FB === undefined) {
           if (cr.status === 403) throw new Error('Your account does not have access yet.');
           if (cr.status === 422) throw new Error('I could not read any text on this page. Try another page.');
           if (!cr.ok) throw new Error('The free AI is busy or has reached its limit for today. Please try again later.');
-          return await cr.json();
+          try { return await cr.json(); } catch (e) { throw new Error('The AI is not switched on in the Worker yet. Paste the new worker code and deploy it.'); }
         },
         async getPdfUrl(path){ if (isR2(path)) throw new Error('r2'); const r = ok(await sb.storage.from('papers').createSignedUrl(path, 900)); return r.signedUrl; },
         async uploadAsset(path, blob){ const up = await sb.storage.from('assets').upload(path, blob, {contentType: blob.type || 'image/jpeg', upsert:true, cacheControl:'31536000'}); if (up.error) throw up.error; return true; },

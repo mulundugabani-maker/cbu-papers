@@ -2371,7 +2371,7 @@ function admAdd(box){
     <p class="small" id="ashare"></p>
     <label class="lbl">Files: PDF, Word (.docx) or PowerPoint (.pptx). You can pick many. The app reads inside each one to label it (exam, notes, tutorial, solutions…) and name it by its topic. Check the labels before uploading.<input id="af" type="file" accept=".pdf,.docx,.pptx,application/pdf,application/vnd.openxmlformats-officedocument.wordprocessingml.document,application/vnd.openxmlformats-officedocument.presentationml.presentation" multiple></label>
     <p class="small">Big scanned PDFs are made smaller automatically; PDFs that would not get clearly smaller are left as they are. Files already uploaded are skipped (same file, even if the name is different). Files with the same name but different content are kept. PDFs over ${MAX_PAGES} pages are skipped.</p>
-    <label class="lbl" style="display:flex;gap:8px;align-items:flex-start"><input type="checkbox" id="ashr" checked style="margin-top:3px"><span>Make big PDFs smaller before uploading. Untick for faster uploads on a slow computer; files then go up as they are.</span></label>
+    <label class="lbl" style="display:flex;gap:8px;align-items:flex-start"><input type="checkbox" id="ashr" checked style="margin-top:3px"><span>Make PDFs over 3 MB smaller before uploading (smaller ones go up as they are). Untick for faster uploads on a slow computer; files then go up as they are.</span></label>
     <div id="afl"></div><div class="btnrow"><button class="btn pri" id="aup" disabled>Upload</button></div><p class="msg" id="amsg" role="status"></p></div>
     <div class="sec"><h2>Already in this course</h2></div><div id="aex"></div>`;
   let files = [];
@@ -2485,7 +2485,7 @@ function admAdd(box){
             if (f.file.size > MAX_BYTES) { why.big++; continue; }
             if (ext === 'pdf') {
               try { const pg = f.pages || await pageCount(f.file); if (pg > MAX_PAGES) { why.long++; continue; } } catch(e) {}
-              if (shrinkOn) try { up = await serial(() => shrinkPdf(f.file, (i, n) => { msg.textContent = label + ': making it smaller, page ' + i + ' of ' + n; })); } catch(e) { up = f.file; }
+              if (shrinkOn && f.file.size > 3 * 1024 * 1024) try { up = await serial(() => shrinkPdf(f.file, (i, n) => { msg.textContent = label + ': making it smaller, page ' + i + ' of ' + n; })); } catch(e) { up = f.file; }
             }
             await window.FB.addPaper(up, {code:codeOf(f), year:f.year, type:f.type || 'Other', title:f.title, origSize:f.file.size}, p => { msg.textContent = label + ': uploading (' + Math.round(p * 100) + '%)'; });
             done++;

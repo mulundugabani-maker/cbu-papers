@@ -6,7 +6,7 @@ on:
       app_url:
         description: "Your live site address (start with https:// and end with /)"
         required: true
-        default: "https://mulundugabani-maker.github.io/"
+        default: "https://mulundugabani-maker.github.io/cbu-papers/"
       app_name:
         description: "App name on the phone"
         required: true
@@ -18,6 +18,8 @@ permissions:
 jobs:
   build:
     runs-on: ubuntu-latest
+    env:
+      KSPASS: ${{ secrets.KEYSTORE_PASSWORD }}
     steps:
       - uses: actions/checkout@v4
 
@@ -29,6 +31,24 @@ jobs:
         with:
           distribution: temurin
           java-version: 21
+
+      - name: Signing key (same key every build, so updates install over the old app)
+        run: |
+          if [ -z "$KSPASS" ]; then
+            echo "::error::First add a repository secret named KEYSTORE_PASSWORD (Settings > Secrets and variables > Actions > New repository secret)."
+            exit 1
+          fi
+          if [ -f release.keystore.enc ]; then
+            openssl enc -d -aes-256-cbc -pbkdf2 -pass env:KSPASS -in release.keystore.enc -out release.keystore
+          else
+            keytool -genkeypair -keystore release.keystore -storetype PKCS12 -alias studynest -keyalg RSA -keysize 2048 -validity 10000 -storepass "$KSPASS" -keypass "$KSPASS" -dname "CN=Study Nest, O=LM Inc, C=ZM"
+            openssl enc -aes-256-cbc -pbkdf2 -salt -pass env:KSPASS -in release.keystore -out release.keystore.enc
+            git config user.name "github-actions"
+            git config user.email "actions@users.noreply.github.com"
+            git add release.keystore.enc
+            git commit -m "Add encrypted app signing key"
+            git push origin HEAD:${{ github.ref_name }}
+          fi
 
       - name: Create the Android project
         env:
@@ -51,6 +71,163 @@ jobs:
           JSON
           npx cap add android
 
+      - name: Version number, install permission and the in-app updater
+        working-directory: app
+        run: |
+          N=${{ github.run_number }}
+          sed -i -E "s/versionCode [0-9]+/versionCode $N/; s/versionName \"[^\"]*\"/versionName \"$N\"/" android/app/build.gradle
+          sed -i 's#</manifest>#    <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />\n</manifest>#' android/app/src/main/AndroidManifest.xml
+          cat > android/app/src/main/res/xml/file_paths.xml <<'XML'
+          <?xml version="1.0" encoding="utf-8"?>
+          <paths xmlns:android="http://schemas.android.com/apk/res/android">
+            <external-path name="my_images" path="." />
+            <cache-path name="my_cache_images" path="." />
+            <external-files-path name="updates" path="." />
+          </paths>
+          XML
+          cat > android/app/src/main/java/com/studynest/app/MainActivity.java <<'JAVA'
+          package com.studynest.app;
+
+          import android.app.AlertDialog;
+          import android.content.Intent;
+          import android.content.pm.PackageInfo;
+          import android.net.Uri;
+          import android.os.Build;
+          import android.provider.Settings;
+          import android.widget.ProgressBar;
+          import android.widget.Toast;
+          import androidx.core.content.FileProvider;
+          import com.getcapacitor.BridgeActivity;
+          import java.io.BufferedReader;
+          import java.io.File;
+          import java.io.FileOutputStream;
+          import java.io.InputStream;
+          import java.io.InputStreamReader;
+          import java.io.OutputStream;
+          import java.net.HttpURLConnection;
+          import java.net.URL;
+          import org.json.JSONArray;
+          import org.json.JSONObject;
+
+          public class MainActivity extends BridgeActivity {
+            private static final String REPO = "__REPO__";
+            private long lastCheck = 0;
+            private boolean declined = false;
+
+            @Override
+            public void onResume() {
+              super.onResume();
+              check();
+            }
+
+            private long installed() {
+              try {
+                PackageInfo p = getPackageManager().getPackageInfo(getPackageName(), 0);
+                return Build.VERSION.SDK_INT >= 28 ? p.getLongVersionCode() : p.versionCode;
+              } catch (Exception e) {
+                return 0;
+              }
+            }
+
+            private void check() {
+              long now = System.currentTimeMillis();
+              if (declined || now - lastCheck < 30 * 60 * 1000) return;
+              lastCheck = now;
+              new Thread(() -> {
+                try {
+                  HttpURLConnection c = (HttpURLConnection) new URL("https://api.github.com/repos/" + REPO + "/releases/latest").openConnection();
+                  c.setRequestProperty("Accept", "application/vnd.github+json");
+                  c.setConnectTimeout(10000);
+                  c.setReadTimeout(10000);
+                  if (c.getResponseCode() != 200) return;
+                  BufferedReader r = new BufferedReader(new InputStreamReader(c.getInputStream()));
+                  StringBuilder sb = new StringBuilder();
+                  String l;
+                  while ((l = r.readLine()) != null) sb.append(l);
+                  JSONObject j = new JSONObject(sb.toString());
+                  long latest = Long.parseLong(j.getString("tag_name").replaceAll("[^0-9]", ""));
+                  String found = null;
+                  JSONArray as = j.getJSONArray("assets");
+                  for (int i = 0; i < as.length(); i++) {
+                    JSONObject a = as.getJSONObject(i);
+                    if (a.getString("name").endsWith(".apk")) found = a.getString("browser_download_url");
+                  }
+                  final String url = found;
+                  if (url != null && latest > installed()) runOnUiThread(() -> prompt(url));
+                } catch (Exception e) {
+                }
+              }).start();
+            }
+
+            private void prompt(String url) {
+              if (isFinishing()) return;
+              new AlertDialog.Builder(this)
+                .setTitle("Update available")
+                .setMessage("A new version of Study Nest is ready. Update now to get the latest papers and features.")
+                .setPositiveButton("Update now", (d, w) -> download(url))
+                .setNegativeButton("Later", (d, w) -> declined = true)
+                .show();
+            }
+
+            private void download(String url) {
+              if (Build.VERSION.SDK_INT >= 26 && !getPackageManager().canRequestPackageInstalls()) {
+                Toast.makeText(this, "Allow installs from Study Nest, then come back to the app.", Toast.LENGTH_LONG).show();
+                startActivity(new Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, Uri.parse("package:" + getPackageName())));
+                lastCheck = 0;
+                return;
+              }
+              final ProgressBar pb = new ProgressBar(this, null, android.R.attr.progressBarStyleHorizontal);
+              pb.setMax(100);
+              pb.setPadding(60, 40, 60, 20);
+              final AlertDialog dlg = new AlertDialog.Builder(this).setTitle("Downloading update").setView(pb).setCancelable(false).create();
+              dlg.show();
+              new Thread(() -> {
+                try {
+                  File f = new File(getExternalFilesDir(null), "update.apk");
+                  if (f.exists()) f.delete();
+                  HttpURLConnection c = (HttpURLConnection) new URL(url).openConnection();
+                  c.setConnectTimeout(20000);
+                  c.setReadTimeout(30000);
+                  c.connect();
+                  long total = (long) c.getContentLength();
+                  long done = 0;
+                  int last = -1;
+                  byte[] buf = new byte[16384];
+                  try (InputStream in = c.getInputStream(); OutputStream out = new FileOutputStream(f)) {
+                    int n;
+                    while ((n = in.read(buf)) > 0) {
+                      out.write(buf, 0, n);
+                      done += n;
+                      if (total > 0) {
+                        final int pc = (int) (done * 100 / total);
+                        if (pc != last) {
+                          last = pc;
+                          runOnUiThread(() -> pb.setProgress(pc));
+                        }
+                      }
+                    }
+                  }
+                  Uri uri = FileProvider.getUriForFile(this, getPackageName() + ".fileprovider", f);
+                  Intent i = new Intent(Intent.ACTION_VIEW);
+                  i.setDataAndType(uri, "application/vnd.android.package-archive");
+                  i.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION | Intent.FLAG_ACTIVITY_NEW_TASK);
+                  runOnUiThread(() -> {
+                    dlg.dismiss();
+                    startActivity(i);
+                  });
+                } catch (Exception e) {
+                  runOnUiThread(() -> {
+                    dlg.dismiss();
+                    lastCheck = 0;
+                    Toast.makeText(this, "Update failed. Check your connection and try again.", Toast.LENGTH_LONG).show();
+                  });
+                }
+              }).start();
+            }
+          }
+          JAVA
+          sed -i "s#__REPO__#${{ github.repository }}#" android/app/src/main/java/com/studynest/app/MainActivity.java
+
       - name: Use your app icon (icon-192.png in the repo)
         working-directory: app
         run: |
@@ -71,12 +248,14 @@ jobs:
             echo "icon-192.png not found, using the default icon"
           fi
 
-      - name: Build the APK
+      - name: Build and sign the APK
         working-directory: app/android
         run: |
           chmod +x gradlew
-          ./gradlew assembleDebug --no-daemon
-          cp app/build/outputs/apk/debug/app-debug.apk ../../Study-Nest.apk
+          ./gradlew assembleRelease --no-daemon
+          BT=$(ls "$ANDROID_HOME/build-tools" | sort -V | tail -1)
+          "$ANDROID_HOME/build-tools/$BT/zipalign" -p -f 4 app/build/outputs/apk/release/app-release-unsigned.apk aligned.apk
+          "$ANDROID_HOME/build-tools/$BT/apksigner" sign --ks ../../release.keystore --ks-pass env:KSPASS --key-pass env:KSPASS --ks-key-alias studynest --out ../../Study-Nest.apk aligned.apk
 
       - name: Publish the APK
         uses: softprops/action-gh-release@v2

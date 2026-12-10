@@ -1523,6 +1523,90 @@ function uiToast(msg){
   const t = document.createElement('div'); t.className = 'toast'; t.setAttribute('role', 'status'); t.textContent = msg; document.body.appendChild(t);
   clearTimeout(toastT); toastT = setTimeout(() => t.remove(), 2800);
 }
+/* ----- Course notes: the AI reads the papers of a course, joins them into one set of notes, and an admin publishes them to Notes ----- */
+const AI_TOPICS_SYS = 'You are given text from ONE past exam paper of a university course. List the topics it tests. For each topic write a heading line starting with "## ", then short bullets starting with "- " giving the key definitions, formulas and method a student needs to answer such questions. Do not copy the questions. Use only the text plus accurate standard facts. Do not invent. No LaTeX. No greeting or closing. Keep it under 1400 characters.';
+const AI_COURSE_SYS = 'You are given partial study notes made from several past papers of the SAME university course. Join them into ONE clear set of course notes for a student. Merge duplicate topics, order topics in a sensible teaching order, and for each topic write: a heading line starting with "## ", a short plain explanation, bullets starting with "- " for key points, definitions in **bold**, formulas in plain text, and one line "Exam focus:" saying what questions on this topic usually ask. End with a section "## Topics that come up most" listing the topics that appear in more than one paper. Use only the given notes plus accurate standard facts. Do not invent. No LaTeX. No greeting or closing. Write only the notes.';
+const noteFmt = t => { const h = esc(t).split('\n').map(l => /^## /.test(l) ? '<h3>' + l.slice(3) + '</h3>' : l.replace(/^\s*[-*] /, '• ') + '<br>').join(''); return '<div style="line-height:1.55">' + h.replace(/\*\*([^*]+)\*\*/g, '<b>$1</b>') + '</div>'; };
+async function loadCourseNotes(){
+  if (!window.FB || !window.FB.listNotes) return;
+  try {
+    const l = await window.FB.listNotes();
+    for (let i = notes.length - 1; i >= 0; i--) if (notes[i].cn) notes.splice(i, 1);
+    (l || []).forEach(x => { const c = courses.find(y => slug(y) === x.slug); if (c) notes.push({id:'cn-' + x.slug, cn:true, slug:x.slug, course:c, type:'Lecture notes', title:x.title || (c.code + ' course notes'), pages:0, updated:x.d || '', topics:[]}); });
+  } catch (e) {}
+}
+function courseNotesBar(app, c, mine){
+  const bar = document.createElement('div'); bar.style.cssText = 'display:flex;gap:8px;flex-wrap:wrap;margin:0 0 10px';
+  const have = notes.find(n => n.cn && n.course === c);
+  if (have) { const a = document.createElement('a'); a.className = 'btn pri'; a.href = '#note-' + have.id; a.textContent = 'Read the course notes'; bar.appendChild(a); }
+  if (isAdmin() && mine.length) { const b = document.createElement('button'); b.type = 'button'; b.className = 'btn'; b.textContent = have ? 'Rebuild course notes with AI' : 'Make course notes with AI'; b.onclick = () => makeCourseNotes(c, mine); bar.appendChild(b); }
+  if (bar.children.length) app.prepend(bar);
+}
+function makeCourseNotes(c, mine){
+  const ov = document.createElement('div'); ov.className = 'ai-ov open';
+  ov.innerHTML = '<div class="ai-sh" role="dialog" aria-label="Course notes"><div class="ai-h"><div><b>Course notes</b><small id="cnst">Starting…</small></div><button type="button" class="ai-x" aria-label="Close">×</button></div>'
+    + '<div style="padding:0 14px;flex:1;display:flex;flex-direction:column;min-height:0"><textarea id="cnt" style="flex:1;min-height:0;width:100%;resize:none;padding:12px;border-radius:14px;border:1px solid var(--line);background:var(--bg);color:var(--fg);font:inherit;font-size:.9rem" placeholder="The joined notes will appear here. You can edit them before publishing."></textarea></div>'
+    + '<div class="btnrow" style="padding:10px 14px;flex-wrap:wrap;gap:8px"><button class="btn pri" id="cngo" type="button">Start</button><button class="btn pri" id="cnpub" type="button" disabled>Publish to Notes</button><button class="btn" id="cncp" type="button">Copy</button></div></div>';
+  document.body.appendChild(ov); aiEls.push(ov);
+  const ta = ov.querySelector('#cnt'), st = ov.querySelector('#cnst'); let stop = false, busy = false;
+  const close = () => { stop = true; ov.remove(); };
+  ov.querySelector('.ai-x').onclick = close; ov.addEventListener('click', e => { if (e.target === ov) close(); });
+  ov.querySelector('#cncp').onclick = async () => { try { await navigator.clipboard.writeText(ta.value); uiToast('Copied'); } catch (e) { ta.select(); uiToast('Select and copy'); } };
+  const pick = mine.filter(p => /\.pdf$/i.test(p.path)).sort((a, b) => String(b.yr).localeCompare(String(a.yr)) || b.at - a.at).slice(0, 6);
+  st.textContent = pick.length + ' papers will be read (newest first). Tap Start.';
+  if (!pick.length) st.textContent = 'This course has no PDF papers yet.';
+  const readPaper = async p => {
+    const lib = await loadPdfJs(), doc = await lib.getDocument({data:await window.FB.getPdf(p.path)}).promise; let out = '', ocr = null;
+    try {
+      for (let i = 1; i <= Math.min(doc.numPages, 6) && out.length < 4600 && !stop; i++) {
+        const page = await doc.getPage(i); let txt = '';
+        try { const tc = await page.getTextContent(); txt = tc.items.map(t => t.str + (t.hasEOL ? '\n' : ' ')).join('').replace(/[ \t]+/g, ' ').replace(/ ?\n ?/g, '\n').trim(); } catch (e) {}
+        if (txt.length < 40 && i <= 3) {
+          try {
+            if (!ocr) { await loadScript('https://cdn.jsdelivr.net/npm/tesseract.js@5.1.1/dist/tesseract.min.js'); ocr = await Tesseract.createWorker('eng'); }
+            const v1 = page.getViewport({scale:1}), v = page.getViewport({scale:Math.min(2.5, 1600 / v1.width)}), cv = document.createElement('canvas'); cv.width = Math.round(v.width); cv.height = Math.round(v.height);
+            const g = cv.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, cv.width, cv.height); await page.render({canvasContext:g, viewport:v}).promise;
+            txt = ((await ocr.recognize(cv)).data.text || '').trim(); cv.width = cv.height = 0;
+          } catch (e) {}
+        }
+        if (txt.length >= 40) out += '\n[Page ' + i + ']\n' + txt;
+      }
+    } finally { try { await doc.destroy(); } catch (e) {} if (ocr) { try { await ocr.terminate(); } catch (e) {} } }
+    return out.slice(0, 4800).trim();
+  };
+  const ask = (sys, title, text, k, n) => window.FB.askAI({q:'Write the notes.', page:k, total:n, title, text, history:[], sys});
+  ov.querySelector('#cngo').onclick = async () => {
+    if (busy || !pick.length) return; busy = true; ov.querySelector('#cngo').disabled = true; const parts = []; let log = '';
+    try {
+      for (let i = 0; i < pick.length && !stop; i++) {
+        const p = pick[i], label = p.type + ' ' + p.yr;
+        st.textContent = 'Reading ' + label + ' (' + (i + 1) + ' of ' + pick.length + ')…';
+        const txt = await readPaper(p); if (txt.length < 80) { log += '\nSkipped (no readable text): ' + label; ta.value = log.trim(); continue; }
+        st.textContent = 'AI is studying ' + label + ' (' + (i + 1) + ' of ' + pick.length + ')…';
+        const r = await ask(AI_TOPICS_SYS, c.code + ' ' + c.name + ' · ' + label, txt, i + 1, pick.length), a = String((r && r.answer) || '').trim();
+        if (a) { parts.push(a.slice(0, 1600)); ta.value = parts.map((x, j) => '--- Paper ' + (j + 1) + ' ---\n' + x).join('\n\n'); }
+      }
+      if (stop) return;
+      if (!parts.length) { st.textContent = 'No paper could be read. Try again, or pick a clearer file.'; busy = false; ov.querySelector('#cngo').disabled = false; return; }
+      let round = parts;
+      while (round.join('\n\n').length > 4800 && !stop) {
+        st.textContent = 'Joining the notes…'; const next = [];
+        for (let i = 0; i < round.length; i += 3) { const grp = round.slice(i, i + 3); if (grp.length === 1) { next.push(grp[0]); continue; } const r = await ask(AI_COURSE_SYS, c.code + ' ' + c.name, grp.join('\n\n').slice(0, 4800), 1, 1); next.push(String((r && r.answer) || grp.join('\n')).trim().slice(0, 2400)); }
+        if (next.join('').length >= round.join('').length) { round = next.map(x => x.slice(0, 1400)); } else round = next;
+      }
+      st.textContent = 'Writing the final course notes…';
+      const r = await ask(AI_COURSE_SYS, c.code + ' ' + c.name, round.join('\n\n'), 1, 1), fin = String((r && r.answer) || '').trim();
+      ta.value = 'COURSE NOTES: ' + c.code + ' ' + c.name + '\n(Made from ' + parts.length + ' past paper' + (parts.length === 1 ? '' : 's') + ')\n\n' + (fin || round.join('\n\n'));
+      st.textContent = 'Notes ready. Edit if you like, then publish.'; ov.querySelector('#cnpub').disabled = false;
+    } catch (e) { st.textContent = ((e && e.message) || 'Stopped.') + ' What was made so far is in the box.'; if (parts.length) ov.querySelector('#cnpub').disabled = false; }
+    busy = false; ov.querySelector('#cngo').disabled = false; ov.querySelector('#cngo').textContent = 'Start again';
+  };
+  ov.querySelector('#cnpub').onclick = async () => {
+    const t = ta.value.trim(); if (t.length < 200) return uiToast('Nothing to publish yet');
+    try { st.textContent = 'Publishing…'; await window.FB.publishNote(slug(c), c.code + ' ' + c.name + ' · course notes', t); await loadCourseNotes(); uiToast('Published to Notes'); close(); courseScreen($('#app'), slug(c)); }
+    catch (e) { st.textContent = (e && e.message) || 'Could not publish. Check your connection.'; }
+  };
+}
 /* ----- Study AI (reads the page you are on and helps answer) ----- */
 let aiEls = [];
 function killAI(){ aiEls.forEach(e => e.remove()); aiEls = []; }
@@ -1678,7 +1762,7 @@ function noteCard(n){
   const on = savedN.has(n.id);
   li.innerHTML = `<div><div class="code">${esc(n.course.code)}</div><h3 class="title">${esc(n.title)}</h3></div>
     <div class="small">${esc(n.course.school.name)}</div>
-    <div class="chips"><span class="chip hot">${esc(n.type)}</span><span class="chip">${n.pages} pages</span><span class="chip">Updated ${n.updated}</span></div>
+    <div class="chips"><span class="chip hot">${esc(n.type)}</span><span class="chip">${n.cn ? 'Course notes' : n.pages + ' pages'}</span><span class="chip">Updated ${n.updated}</span></div>
     <div class="row"><a class="btn" href="#note-${n.id}" style="text-decoration:none">Read</a>
     <button class="star" aria-pressed="${on}" aria-label="Save note">${on?'★':'☆'}</button></div>`;
   $('.star',li).onclick = () => { savedN.has(n.id)?savedN.delete(n.id):savedN.add(n.id); store('cbu-sn',savedN); route(true); };
@@ -1865,6 +1949,7 @@ function courseScreen(app,key){
   const of = id => mine.filter(p => catOf(p.type).id === id);
   let cur = courseCat[key] || (CATS.find(k => of(k.id).length) || CATS[0]).id;
   app.innerHTML = `${halfTag(c) ? '<div class="small" style="margin:4px 0 8px">Half course. Taken together with its other half in the same year.</div>' : ''}${sampleChip(c) ? `<div style="margin:4px 0 10px">${sampleChip(c)} <span class="small">${isSample(c) ? 'This course is made up. Replace it with the real course.' : 'The real code is in, the course name still needs updating.'}</span></div>` : ''}${offered(c)}<div class="cats" id="cats"></div><div id="cp"></div>`;
+  courseNotesBar(app, c, mine);
   const draw = () => {
     $('#cats').innerHTML = CATS.map(k => { const n = of(k.id).length; return `<button class="cat${n ? '' : ' off'}" data-k="${k.id}" aria-pressed="${k.id === cur}"><span class="ci"><svg viewBox="0 0 24 24" aria-hidden="true">${k.icon}</svg></span><span><b>${esc(k.name)}</b><small>${n ? n + (n === 1 ? ' file' : ' files') : 'Coming soon'}</small></span></button>`; }).join('');
     $('#cats').querySelectorAll('.cat').forEach(b => b.onclick = () => { cur = b.dataset.k; courseCat[key] = cur; draw(); });
@@ -1942,7 +2027,7 @@ function paperRow(p, mode, after){
 function noteRow(n, mode, after){
   const d = document.createElement('div'); d.className = 'row-item'; const on = savedN.has(n.id);
   const head = mode === 'course' ? `<span class="ri-t">${esc(n.type)}</span>` : `<span class="code">${esc(n.course.code)}</span><span class="ri-t">${esc(mode === 'flat' ? n.title : n.course.name)}</span>`;
-  d.innerHTML = `<a class="ri-main" href="#note-${n.id}">${head}<span class="ri-s"><span class="chip">${n.pages} pages</span><span class="chip">Updated ${n.updated}</span></span></a><button class="star" aria-pressed="${on}" aria-label="Save note">${on ? '★' : '☆'}</button>`;
+  d.innerHTML = `<a class="ri-main" href="#note-${n.id}">${head}<span class="ri-s"><span class="chip">${n.cn ? 'Course notes' : n.pages + ' pages'}</span><span class="chip">Updated ${n.updated}</span></span></a><button class="star" aria-pressed="${on}" aria-label="Save note">${on ? '★' : '☆'}</button>`;
   starButton(savedN, n.id, 'cbu-sn', d, after);
   return d;
 }
@@ -2123,13 +2208,14 @@ function noteScreen(app,id){
   const n = notes.find(x=>String(x.id)===id); if(!n) return notesScreen(app);
   topbar(n.course.code, n.type, '#notes');
   const on = savedN.has(n.id);
-  app.innerHTML = `<article class="reader"><div class="chips"><span class="chip hot">${esc(n.type)}</span><span class="chip">${n.pages} pages</span><span class="chip">Updated ${n.updated}</span></div>
+  app.innerHTML = `<article class="reader"><div class="chips"><span class="chip hot">${esc(n.type)}</span><span class="chip">${n.cn ? 'Course notes' : n.pages + ' pages'}</span><span class="chip">Updated ${n.updated}</span></div>
     <h2 style="margin-top:10px">${esc(n.title)}</h2><div class="small">${esc(n.course.school.name)} · ${LEVELS[n.course.lvl]}</div>
     <div class="seg2"><button class="btn" disabled>Download PDF</button><button class="btn" id="sv">${on?'★ Saved':'☆ Save'}</button></div>
-    <h3>What this covers</h3><ul>${n.topics.map(t=>`<li>${esc(t)}</li>`).join('')}</ul>
-    <h3>Preview</h3><p>This is a sample note. When real notes are added, the full text or PDF for ${esc(n.course.name)} will appear here for you to read and download.</p>
+    ${n.cn ? '<div id="cnbody" class="small" style="margin-top:12px">Opening the notes…</div>' : `<h3>What this covers</h3><ul>${n.topics.map(t=>`<li>${esc(t)}</li>`).join('')}</ul>
+    <h3>Preview</h3><p>This is a sample note. When real notes are added, the full text or PDF for ${esc(n.course.name)} will appear here for you to read and download.</p>`}
     <p class="small">Related: <a href="#course-${slug(n.course)}" style="color:var(--accent)">all papers and notes for ${esc(n.course.code)}</a></p></article>`;
   $('#sv').onclick=()=>{ savedN.has(n.id)?savedN.delete(n.id):savedN.add(n.id); store('cbu-sn',savedN); noteScreen(app,id); };
+  if (n.cn) { const dl = $('.seg2 .btn[disabled]'); if (dl) dl.style.display = 'none'; (async () => { try { const d = await window.FB.getNote(n.slug); if ($('#cnbody')) { $('#cnbody').className = ''; $('#cnbody').innerHTML = noteFmt(d.text || ''); } } catch (e) { if ($('#cnbody')) $('#cnbody').textContent = 'Could not open these notes. Check your connection and try again.'; } })(); }
 }
 
 /* ---------- accounts, payments, reader, admin ---------- */
@@ -2183,7 +2269,7 @@ function startBackend(FB){
   });
   FB.getConfig().then(c => { S.cfg = c || {}; if (/^account/.test(location.hash.slice(1))) route(true); }).catch(() => {});
   FB.listPapers().then(setPapers).catch(() => { S.error = 'Could not load the paper list. Check your connection.'; })
-    .finally(() => { S.loaded = true; refresh(); });
+    .finally(() => { S.loaded = true; refresh(); loadCourseNotes().then(() => { if (/^(notes|course-)/.test(location.hash.slice(1))) refresh(); }); });
 }
 if (window.FB !== undefined) startBackend(window.FB);
 else window.addEventListener('fb-ready', () => startBackend(window.FB), {once:true});
@@ -3614,6 +3700,16 @@ if (window.FB === undefined) {
         },
         async getPdfUrl(path){ if (isR2(path)) throw new Error('r2'); const r = ok(await sb.storage.from('papers').createSignedUrl(path, 900)); return r.signedUrl; },
         async uploadAsset(path, blob){ const up = await sb.storage.from('assets').upload(path, blob, {contentType: blob.type || 'image/jpeg', upsert:true, cacheControl:'31536000'}); if (up.error) throw up.error; return true; },
+        async listNotes(){ if (!R2_WORKER_URL) return []; try { return JSON.parse(new TextDecoder().decode(await r2Get('r2:notes/index.json'))) || []; } catch (e) { return []; } },
+        async getNote(slug){ return JSON.parse(new TextDecoder().decode(await r2Get('r2:notes/' + slug + '.json'))); },
+        async publishNote(slug, title, text){
+          if (!R2_WORKER_URL) throw new Error('Notes storage is not set up.');
+          const d = new Date().toISOString().slice(0, 10);
+          await r2Put('r2:notes/' + slug + '.json', JSON.stringify({slug, title, text, d}), 'application/json');
+          let idx = []; try { idx = JSON.parse(new TextDecoder().decode(await r2Get('r2:notes/index.json'))) || []; } catch (e) {}
+          idx = idx.filter(x => x.slug !== slug); idx.push({slug, title, d});
+          await r2Put('r2:notes/index.json', JSON.stringify(idx), 'application/json');
+        },
         async getPdf(path){ if (isR2(path)) return await r2Get(path); const b = ok(await sb.storage.from('papers').download(path)); return new Uint8Array(await b.arrayBuffer()); },
         async createPayment(uid, email, reference, amount){ ok(await sb.from('payments').insert({user_id:uid, email, reference, amount:amount || ''})); },
         async myPayments(uid){ return ok(await sb.from('payments').select('*').eq('user_id', uid)).map(r => ({id:r.id, reference:r.reference, status:r.status, createdAt:D(r.created_at)})); },

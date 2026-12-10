@@ -3686,4 +3686,102 @@ function cap(v){var out=[],d=0,cur='';for(var i=0;i<v.length;i++){var c=v[i];if(
 function go(rules){for(var i=0;i<rules.length;i++){var r=rules[i];try{var st=r.style;if(st){if(st.filter&&/drop-shadow|blur/.test(st.filter))st.setProperty('filter','none','important');var b=st.boxShadow;if(b&&b!=='none'&&!/^\s*$/.test(b)){var nb=cap(b);if(nb!==b)st.setProperty('box-shadow',nb,'important')}}if(r.cssRules)go(r.cssRules)}catch(e){}}}
 for(var k=0;k<document.styleSheets.length;k++){try{go(document.styleSheets[k].cssRules)}catch(e){}}
 var imgs=new MutationObserver(function(ms){ms.forEach(function(m){m.addedNodes.forEach(function(n){if(n.nodeType!==1)return;var l=n.tagName==='IMG'?[n]:n.querySelectorAll?n.querySelectorAll('img'):[];[].forEach.call(l,function(im){im.decoding='async'})})})});
-var a=document.getElementById('app');if(a)imgs.observe(a,{childList:true,subtree:true});})();</script></body></html>
+var a=document.getElementById('app');if(a)imgs.observe(a,{childList:true,subtree:true});})();</script><style id="music">
+.mu-fab{position:fixed;right:18px;bottom:calc(164px + env(safe-area-inset-bottom,0px));z-index:40;width:46px;height:46px;border-radius:50%;border:1px solid var(--line,rgba(255,255,255,.18));background:var(--surface,#12201a);color:var(--accent,#43c88a);display:grid;place-items:center;cursor:pointer;padding:0;box-shadow:0 6px 18px rgba(0,0,0,.28)}
+.mu-fab svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.mu-fab.on{background:var(--accent,#43c88a);color:#071810}
+.mu-fab.on::after{content:"";position:absolute;inset:-5px;border-radius:50%;border:2px solid var(--accent,#43c88a);opacity:.5;animation:muPulse 2.4s ease-out infinite}
+@keyframes muPulse{from{transform:scale(.9);opacity:.6}to{transform:scale(1.25);opacity:0}}
+.mu-p{position:fixed;right:18px;bottom:calc(220px + env(safe-area-inset-bottom,0px));z-index:41;width:min(300px,calc(100vw - 36px));padding:14px;border-radius:22px;background:var(--surface,#12201a);color:var(--fg,#e8f3ec);border:1px solid var(--line,rgba(255,255,255,.18));box-shadow:0 16px 40px rgba(0,0,0,.4);display:none;font:500 .85rem/1.35 var(--ui,system-ui)}
+.mu-p.open{display:block}
+.mu-p h4{margin:0 0 2px;font:700 .95rem var(--ui,system-ui)}
+.mu-p small{color:var(--muted,#8fa89a);display:block;margin-bottom:10px}
+.mu-l{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.mu-l button{border:1px solid var(--line,rgba(255,255,255,.18));background:transparent;color:inherit;border-radius:14px;padding:10px 8px;font:600 .8rem var(--ui,system-ui);cursor:pointer;text-align:left}
+.mu-l button.sel{background:var(--accent,#43c88a);color:#071810;border-color:transparent}
+.mu-r{display:flex;align-items:center;gap:10px;margin-top:12px}
+.mu-r input[type=range]{flex:1;accent-color:var(--accent,#43c88a)}
+.mu-r button{border:0;border-radius:999px;height:38px;min-width:38px;padding:0 14px;background:var(--accent,#43c88a);color:#071810;font:700 .8rem var(--ui,system-ui);cursor:pointer}
+.mu-t{display:flex;gap:6px;margin-top:10px;flex-wrap:wrap;align-items:center}
+.mu-t span{color:var(--muted,#8fa89a);font-size:.75rem;margin-right:2px}
+.mu-t button{border:1px solid var(--line,rgba(255,255,255,.18));background:transparent;color:inherit;border-radius:999px;padding:5px 10px;font:600 .72rem var(--ui,system-ui);cursor:pointer}
+.mu-t button.sel{border-color:var(--accent,#43c88a);color:var(--accent,#43c88a)}
+</style>
+<script>
+(function(){
+  /* Study sounds: calm sounds are made on the phone itself (no files, no data used, no copyright). To add real study-music files, list them in TRACKS below with a link to each file. */
+  var TRACKS = [/* {name:'Calm piano', url:'https://.../calm-piano.mp3'} */];
+  var SOUNDS = [{id:'focus',name:'Deep focus'},{id:'rain',name:'Rain'},{id:'waves',name:'Ocean waves'},{id:'wind',name:'Soft wind'}];
+  var ICON = '<svg viewBox="0 0 24 24"><path d="M9 18V5l11-2v13"/><circle cx="6.5" cy="18" r="2.5"/><circle cx="17.5" cy="16" r="2.5"/></svg>';
+  var st = {id:'', vol:0.6}; try { var sv = JSON.parse(localStorage.getItem('sn-music') || '{}'); if (sv && typeof sv === 'object') { st.id = sv.id || ''; if (typeof sv.vol === 'number') st.vol = Math.min(1, Math.max(0, sv.vol)); } } catch (e) {}
+  var all = SOUNDS.concat(TRACKS.map(function(t, i){ return {id:'t' + i, name:t.name, url:t.url}; }));
+  if (!all.some(function(x){ return x.id === st.id; })) st.id = all[0].id;
+  var save = function(){ try { localStorage.setItem('sn-music', JSON.stringify({id:st.id, vol:st.vol})); } catch (e) {} };
+  var ctx = null, master = null, nodes = [], audio = null, playing = false, timer = null;
+  function buf(kind){
+    var n = ctx.sampleRate * 4, b = ctx.createBuffer(1, n, ctx.sampleRate), d = b.getChannelData(0), last = 0, b0 = 0, b1 = 0, b2 = 0;
+    for (var i = 0; i < n; i++) {
+      var w = Math.random() * 2 - 1;
+      if (kind === 'brown') { last = (last + 0.02 * w) / 1.02; d[i] = last * 3.5; }
+      else if (kind === 'pink') { b0 = 0.99765 * b0 + w * 0.099046; b1 = 0.963 * b1 + w * 0.2965164; b2 = 0.57 * b2 + w * 1.0526913; d[i] = (b0 + b1 + b2 + w * 0.1848) * 0.11; }
+      else d[i] = w;
+    }
+    return b;
+  }
+  function src(kind){ var s = ctx.createBufferSource(); s.buffer = buf(kind); s.loop = true; s.start(); nodes.push(s); return s; }
+  function filt(type, f, q){ var x = ctx.createBiquadFilter(); x.type = type; x.frequency.value = f; if (q) x.Q.value = q; return x; }
+  function lfo(rate, depth, target){ var o = ctx.createOscillator(), g = ctx.createGain(); o.frequency.value = rate; g.gain.value = depth; o.connect(g); g.connect(target); o.start(); nodes.push(o); }
+  function chain(a){ for (var i = 0; i < a.length - 1; i++) a[i].connect(a[i + 1]); nodes.push.apply(nodes, a.slice(1)); }
+  function build(id){
+    var g = ctx.createGain(); g.connect(master);
+    if (id === 'focus') { chain([src('brown'), filt('lowpass', 520), g]); g.gain.value = 0.9; }
+    else if (id === 'rain') { var g2 = ctx.createGain(); g2.gain.value = 0.35; g2.connect(master); chain([src('white'), filt('highpass', 900), filt('lowpass', 7500), g]); g.gain.value = 0.28; chain([src('brown'), filt('lowpass', 380), g2]); }
+    else if (id === 'waves') { g.gain.value = 0.5; lfo(0.11, 0.38, g.gain); chain([src('brown'), filt('lowpass', 1100), g]); }
+    else if (id === 'wind') { var bp = filt('bandpass', 520, 0.7); lfo(0.07, 260, bp.frequency); g.gain.value = 1.4; chain([src('pink'), bp, g]); }
+    nodes.push(g);
+  }
+  function stopAll(){ nodes.forEach(function(n){ try { if (n.stop) n.stop(); n.disconnect(); } catch (e) {} }); nodes = []; if (audio) { try { audio.pause(); } catch (e) {} } }
+  function play(){
+    var cur = all.filter(function(x){ return x.id === st.id; })[0]; stopAll();
+    try {
+      if (cur.url) { audio = audio || new Audio(); audio.loop = true; audio.src = cur.url; audio.volume = st.vol; audio.play().catch(function(){ playing = false; paint(); }); }
+      else { var AC = window.AudioContext || window.webkitAudioContext; ctx = ctx || new AC(); if (ctx.state === 'suspended') ctx.resume(); master = master || ctx.createGain(); master.connect(ctx.destination); master.gain.value = st.vol; build(cur.id); }
+      playing = true;
+    } catch (e) { playing = false; }
+    paint(); save();
+  }
+  function stop(){ stopAll(); playing = false; paint(); }
+  function sleep(min){
+    clearTimeout(timer); timer = null; sleepMin = min; paint();
+    if (!min) return;
+    timer = setTimeout(function(){
+      var steps = 20, k = 0, v0 = st.vol, iv = setInterval(function(){ k++; var v = v0 * (1 - k / steps); if (master) master.gain.value = v; if (audio) audio.volume = Math.max(0, v); if (k >= steps) { clearInterval(iv); stop(); if (master) master.gain.value = st.vol; if (audio) audio.volume = st.vol; sleepMin = 0; paint(); } }, 150);
+    }, min * 60000);
+  }
+  var sleepMin = 0, fab, pan;
+  function paint(){
+    if (!fab) return;
+    fab.classList.toggle('on', playing);
+    pan.querySelectorAll('.mu-l button').forEach(function(b){ b.classList.toggle('sel', b.dataset.id === st.id); });
+    pan.querySelector('.mu-pp').textContent = playing ? 'Pause' : 'Play';
+    pan.querySelectorAll('.mu-t button').forEach(function(b){ b.classList.toggle('sel', Number(b.dataset.m) === sleepMin); });
+  }
+  function init(){
+    fab = document.createElement('button'); fab.type = 'button'; fab.className = 'mu-fab'; fab.setAttribute('aria-label', 'Study sounds'); fab.innerHTML = ICON;
+    pan = document.createElement('div'); pan.className = 'mu-p'; pan.setAttribute('role', 'dialog'); pan.setAttribute('aria-label', 'Study sounds');
+    pan.innerHTML = '<h4>Study sounds</h4><small>Calm sounds to help you focus. Uses no data.</small><div class="mu-l">' + all.map(function(x){ return '<button type="button" data-id="' + x.id + '">' + x.name.replace(/</g, '&lt;') + '</button>'; }).join('') + '</div><div class="mu-r"><button type="button" class="mu-pp">Play</button><input type="range" class="mu-v" min="0" max="100" aria-label="Volume"></div><div class="mu-t"><span>Sleep timer</span><button type="button" data-m="0">Off</button><button type="button" data-m="15">15 min</button><button type="button" data-m="30">30 min</button><button type="button" data-m="60">60 min</button></div>';
+    document.body.appendChild(pan); document.body.appendChild(fab);
+    var vol = pan.querySelector('.mu-v'); vol.value = Math.round(st.vol * 100);
+    fab.onclick = function(){ pan.classList.toggle('open'); };
+    document.addEventListener('click', function(e){ if (pan.classList.contains('open') && !pan.contains(e.target) && !fab.contains(e.target)) pan.classList.remove('open'); });
+    pan.querySelectorAll('.mu-l button').forEach(function(b){ b.onclick = function(){ st.id = b.dataset.id; play(); }; });
+    pan.querySelector('.mu-pp').onclick = function(){ if (playing) stop(); else play(); };
+    vol.oninput = function(){ st.vol = vol.value / 100; if (master) master.gain.value = st.vol; if (audio) audio.volume = st.vol; save(); };
+    pan.querySelectorAll('.mu-t button').forEach(function(b){ b.onclick = function(){ sleep(Number(b.dataset.m)); }; });
+    paint();
+  }
+  if (document.body) init(); else document.addEventListener('DOMContentLoaded', init);
+})();
+</script>
+
+</body></html>

@@ -2308,7 +2308,7 @@ function accountScreen(app){
       <div class="btnrow"><button class="btn pri" id="si">Sign in</button><button class="btn" id="su">Create account</button></div>
       ${FB.google ? '<div class="btnrow"><button class="btn" id="gg">Continue with Google</button></div>' : ''}
       <p class="msg" id="msg" role="alert"></p></div>
-      <p class="small" style="text-align:center"><a href="#guide">How to use this app</a></p>`;
+      ${installPanel()}<p class="small" style="text-align:center"><a href="#guide">How to use this app</a></p>`;
     const msg = t => { $('#msg').textContent = t; };
     const run = async fn => { msg(''); try { await fn(); } catch(e) { msg(niceErr(e)); } };
     $('#si').onclick = () => run(() => FB.signIn($('#em').value.trim(), $('#pw').value));
@@ -2321,7 +2321,7 @@ function accountScreen(app){
     <div class="chips" style="margin-top:10px">${paid ? `<span class="chip hot">Access active${isAdmin() ? ' (admin)' : until ? ' until ' + fmtDate(until) : ''}</span>` : '<span class="chip">No access yet</span>'}</div></div>
     ${paid ? '' : paymentPanel(S.cfg || {})}
     <div id="mypay"></div>
-    <div class="btnrow" style="margin:16px 0">${isAdmin() ? '<a class="btn pri" href="#admin" style="text-decoration:none">Open admin</a>' : ''}<button class="btn" id="ep">Edit profile</button><a class="btn" href="#guide" style="text-decoration:none">How to use the app</a><a class="btn" href="#about" style="text-decoration:none">About</a><button class="btn" id="so">Sign out</button></div>`;
+    ${installPanel()}<div class="btnrow" style="margin:16px 0">${isAdmin() ? '<a class="btn pri" href="#admin" style="text-decoration:none">Open admin</a>' : ''}<button class="btn" id="ep">Edit profile</button><a class="btn" href="#guide" style="text-decoration:none">How to use the app</a><a class="btn" href="#about" style="text-decoration:none">About</a><button class="btn" id="so">Sign out</button></div>`;
   $('#ep').onclick = () => showProfileGate(true);
   $('#so').onclick = async () => { await FB.signOut(); };
   const drawPay = async () => {
@@ -3140,6 +3140,40 @@ function tipsScreen(app){
   draw();
 }
 
+
+/* ---------- Get the app (Android download + iPhone home screen) ---------- */
+const APK_URL = 'https://github.com/mulundugabani-maker/cbu-papers/releases/latest/download/Study-Nest.apk';
+function installKind(){
+  try {
+    const ua = navigator.userAgent || '';
+    if ((window.Capacitor && window.Capacitor.isNativePlatform && window.Capacitor.isNativePlatform()) || /\bwv\b/.test(ua)) return '';
+    if ((window.matchMedia && window.matchMedia('(display-mode: standalone)').matches) || navigator.standalone) return '';
+    if (/Android/i.test(ua)) return 'android';
+    if (/iPhone|iPad|iPod/i.test(ua) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1)) return 'ios';
+  } catch (e) {}
+  return '';
+}
+function installPanel(){
+  const k = installKind(); if (!k) return '';
+  const st = (n, t, b) => `<div class="gstep"><span class="n">${n}</span><div><b>${t}</b><p>${b}</p></div></div>`;
+  if (k === 'android') return `<div class="panel pad getapp"><h2 class="ph2">Get the Android app</h2>
+    <p class="small" style="margin:0 0 10px">Opens faster, sits on your home screen and updates itself.</p>
+    <div class="btnrow" style="margin:0 0 12px"><a class="btn pri" href="${APK_URL}" rel="noopener">Download the app</a></div>
+    ${st(1, 'Tap Download the app', 'If your browser says the file may be harmful, tap Download anyway. It is our own app.')}
+    ${st(2, 'Open the file', 'Tap the download notification, or open Files, then Downloads, then Study-Nest.apk.')}
+    ${st(3, 'Allow the install', 'If Android asks, switch on Allow from this source, go back and tap Install.')}
+    ${st(4, 'Play Protect warning?', 'Tap More details, then Install anyway.')}
+    ${st(5, 'Open Study Nest', 'When a new version is ready, the app tells you and updates in one tap.')}
+    <p class="small" style="margin:10px 0 0">Tip: if this page is open inside WhatsApp or Facebook, tap the three dots and choose Open in Chrome first.</p></div>`;
+  return `<div class="panel pad getapp"><h2 class="ph2">Add Study Nest to your iPhone</h2>
+    <p class="small" style="margin:0 0 10px">iPhone cannot install Android apps, but you can put Study Nest on your home screen. It opens full screen like an app.</p>
+    ${st(1, 'Open this page in Safari', 'If you are in WhatsApp or another app, tap its share or three dots menu and choose Open in Safari.')}
+    ${st(2, 'Tap the Share button', 'The square with an arrow pointing up, at the bottom of the screen (top right on iPad).')}
+    ${st(3, 'Tap Add to Home Screen', 'Scroll down the list if you cannot see it.')}
+    ${st(4, 'Tap Add', 'Keep the name Study Nest. If you see Open as Web App, leave it on.')}
+    ${st(5, 'Open it from your home screen', 'Sign in once and you are set.')}</div>`;
+}
+
 /* ---------- 5. Tutorial and guide ---------- */
 const TOUR = [
   {i:'<path d="M2 9l10-5 10 5-10 5z"/><path d="M6 11v5c0 1.5 3 3 6 3s6-1.5 6-3v-5"/>', t:'Welcome to Study Nest', b:'Your library of Copperbelt University past papers, notes and revision guides, with a class to study alongside. A 1-minute tour shows you around.'},
@@ -3150,6 +3184,8 @@ const TOUR = [
   {i:'<path d="M4 5h16v11H9l-5 4z"/><path d="M8 9h8M8 12h5"/>', t:'Talk to the Help desk', b:'Stuck, stressed, or a problem with access or money? Open Help and send us a message. Your daily motivation and study tip live there too.'},
   {i:'<path d="M12 2.5l2.4 1.7 2.9-.2 1.2 2.7 2.6 1.4-.4 2.9 1.5 2.5-1.5 2.5.4 2.9-2.6 1.4-1.2 2.7-2.9-.2-2.4 1.7-2.4-1.7-2.9.2-1.2-2.7-2.6-1.4.4-2.9L1.8 12l1.5-2.5-.4-2.9 2.6-1.4 1.2-2.7 2.9.2z"/><path d="M8 12.2l3 3 5-5.4"/>', t:'Get your blue tick', b:'Members with active access get a blue tick next to their name. Create an account, pay by mobile money, send the reference, and you are in.'}
 ];
+(function(){ const k = installKind(); if (!k) return;
+  TOUR.splice(TOUR.length - 1, 0, {i:'<rect x="7" y="2.5" width="10" height="19" rx="2.5"/><path d="M12 8v6M9.5 11.5L12 14l2.5-2.5"/>', t: k === 'android' ? 'Get the Android app' : 'Add it to your home screen', b: k === 'android' ? 'Tap Download the app in the guide or your Account, open the file and tap Install. Updates then happen inside the app.' : 'In Safari tap the Share button, then Add to Home Screen, to put the Study Nest icon on your iPhone.'}); })();
 function maybeTour(){
   if (needProfile() || $('#pgate')) return;
   try { if (localStorage.getItem('sn-onb-v1')) return; } catch (e) { return; }
@@ -3161,6 +3197,8 @@ const ONB=[
   {img:'img/p2.jpg',pos:'50% 35%',t:'Study together',b:'Join your class room or a private group of five in the Nest tab. Keep it to schoolwork and be kind.'},
   {img:'img/hero1.jpg',pos:'50% 30%',t:'Get your blue tick',b:'Create an account, pay by mobile money, send the reference, and your access switches on.'}
 ];
+(function(){ const k = installKind(); if (!k) return;
+  ONB.splice(ONB.length - 1, 0, {img:'img/hero2.jpg', pos:'50% 30%', t: k === 'android' ? 'Get the Android app' : 'Add it to your home screen', b: k === 'android' ? 'Open the How to use guide or Account and tap Download the app. Then open the file and tap Install.' : 'In Safari tap Share, then Add to Home Screen, and Study Nest opens like an app on your iPhone.'}); })();
 function startTour(){
   if ($('#tour')) return;
   let i = 0, x0 = null; const el = document.createElement('div'); el.id = 'tour'; el.className = 'ob'; el.setAttribute('role', 'dialog'); el.setAttribute('aria-modal', 'true'); el.setAttribute('aria-label', 'Welcome');
@@ -3193,7 +3231,9 @@ function guideScreen(app){
   topbar('How to use the app', 'A one-minute guide', '#home');
   app.innerHTML = `<div class="panel pad"><h2 class="ph2">Getting around</h2>${TOUR.slice(1).map((s, k) => `<div class="gstep"><span class="n">${k + 1}</span><div><b>${esc(s.t)}</b><p>${esc(s.b)}</p></div></div>`).join('')}
     <div class="btnrow"><button class="btn pri" id="gt">Replay the quick tour</button></div></div>
+    ${installPanel()}
     <div class="sec"><h2>Common questions</h2></div><div class="panel pad">
+    <details class="faq"><summary>How do I install the app?</summary><p>Android: open this site in Chrome and tap Download the app in the guide or your Account, then open the file and tap Install. iPhone: open this site in Safari, tap the Share button, then Add to Home Screen.</p></details>
     <details class="faq"><summary>Do I need an account?</summary><p>You can browse schools and courses without one. To read a paper you need an account with active access.</p></details>
     <details class="faq"><summary>How do I get access?</summary><p>Open Account, create an account, send the mobile money payment and type the reference. Access switches on once the payment is checked, usually within a day.</p></details>
     <details class="faq"><summary>Why does a file have a different name or type?</summary><p>When files are uploaded, the app reads inside them to work out whether they are exams, tests, notes or tutorials, and names them by their topic. If you spot a wrong label, tell us in the Help desk.</p></details>

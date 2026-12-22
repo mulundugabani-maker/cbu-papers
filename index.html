@@ -1189,6 +1189,7 @@ html body #topwrap #topbar::after{display:none!important}
 
 
 <script>try{var t0=localStorage.getItem("sn-theme");if(t0!=="light"&&t0!=="dark")t0="light";var li=0;try{for(var k0 in localStorage)if(/^sb-.*-auth-token$/.test(k0))li=1}catch(e){}if(!li){window.__saved=t0;t0="dark";document.documentElement.setAttribute("data-pre","1")}document.documentElement.setAttribute("data-theme",t0);var m0=document.querySelector('meta[name="theme-color"]');if(m0)m0.setAttribute("content",t0==="light"?"#edf2ee":"#0a1310")}catch(e){document.documentElement.setAttribute("data-theme","light")}</script>
+<style id="video-lessons">.vcard{margin:0 0 12px;border-radius:16px;overflow:hidden}.vthumb{display:block;position:relative;width:100%;aspect-ratio:16/9;padding:0;border:0;cursor:pointer;background:#0a5c3d;overflow:hidden}.vthumb img{width:100%;height:100%;object-fit:cover;display:block}.vcover{display:flex;align-items:flex-end;height:100%;padding:14px;color:#fff;font-weight:700;font-size:18px}.vplay{position:absolute;left:50%;top:50%;width:56px;height:56px;margin:-28px;border-radius:50%;background:rgba(0,0,0,.65)}.vplay:after{content:"";position:absolute;left:22px;top:17px;border-left:18px solid #fff;border-top:11px solid transparent;border-bottom:11px solid transparent}.vframe{display:block;width:100%;aspect-ratio:16/9;border:0}.vtext{padding:10px 14px}.vtext b,.vtext small{display:block}.vtext small{opacity:.7}</style>
 <div id="splash" aria-hidden="true"><div class="sp-a"><img src="data:image/gif;base64,R0lGODlhAQABAAAAACH5BAEKAAEALAAAAAABAAEAAAICTAEAOw" alt=""><b>LM Inc</b></div><div class="sp-b"><img src="data:image/svg+xml;utf8,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 512 512%22%3E%3Cdefs%3E%3ClinearGradient id=%22g%22 x1=%220%22 y1=%220%22 x2=%221%22 y2=%221%22%3E%3Cstop offset=%220%22 stop-color=%22%232bbf86%22/%3E%3Cstop offset=%221%22 stop-color=%22%230a5c3d%22/%3E%3C/linearGradient%3E%3C/defs%3E%3Crect width=%22512%22 height=%22512%22 rx=%22116%22 fill=%22%231a9768%22/%3E%3Crect x=%22138%22 y=%22206%22 width=%22236%22 height=%22238%22 rx=%2230%22 fill=%22%23fff%22/%3E%3Cpath d=%22M316 206h12a46 46 0 0 1 46 46v12h-34a24 24 0 0 1-24-24z%22 fill=%22%23bff0d9%22/%3E%3Cpath d=%22M182 308h148M182 352h148M182 396h96%22 stroke=%22%232bbf86%22 stroke-width=%2218%22 stroke-linecap=%22round%22/%3E%3Cpath d=%22M176 168v44c0 20 36 38 80 38s80-18 80-38v-44l-80 34z%22 fill=%22%230f7a52%22/%3E%3Cpath d=%22M256 82 410 150 256 218 102 150Z%22 fill=%22%230b4d34%22/%3E%3Cpath d=%22M256 96 380 150 256 204 132 150Z%22 fill=%22%23fff%22 opacity=%220%22/%3E%3Cpath d=%22M392 156v62%22 stroke=%22%23fff%22 stroke-width=%2212%22 stroke-linecap=%22round%22/%3E%3Ccircle cx=%22392%22 cy=%22230%22 r=%2213%22 fill=%22%23fff%22/%3E%3C/svg%3E" alt=""><b>Study Nest</b><small>by LM Inc</small></div></div><script>try{if(sessionStorage.getItem("sn-splash")){var s0=document.getElementById("splash");s0&&s0.remove()}else{sessionStorage.setItem("sn-splash","1")}}catch(e){}setTimeout(function(){var s1=document.getElementById("splash");s1&&s1.remove()},4400);</script>
 <div class="ambient" aria-hidden="true"></div>
 <div class="topwrap" id="topwrap"><div class="topbar glass" id="topbar"></div></div>
@@ -1941,6 +1942,38 @@ function manageList(host, items, done){
   $('#mvgo', host).onclick = () => { const code = $('#mvc', host).value; if (code) act('Moving', p => window.FB.updatePaper(p.id, {code})); };
   $('#mvdel', host).onclick = async () => { const n = sel.size; if (!n) return; if (await uiConfirm('The ' + (n === 1 ? 'file' : n + ' files') + ' will be removed for every student. This cannot be undone.', {title:'Delete ' + (n === 1 ? 'this file' : n + ' files') + '?', ok:'Delete'})) act('Deleting', p => window.FB.deletePaper({id:p.id, path:p.path})); };
 }
+/* ---------- video lessons ----------
+   To add a video: copy one line. 'v' = the code after watch?v=   'list' = the code after list=
+   'for' = words from the course name that should show it. */
+const VIDEOS = [
+  {for:/mathematical analysis|^calculus( i)?$/i, v:'54_XRjHhZzI', t:'Introduction to limits (1 hr 27 min)', by:'Professor Leonard'},
+  {for:/mathematical analysis|^calculus( i)?$/i, list:'PLD7F5E25BF583F56B', t:'Calculus 1, the whole course', by:'Professor Leonard'},
+  {for:/corporate finance|managerial finance/i, list:'PLUkh9m2BorqkKMOj0LkU8JCeDlk4k8P-A', t:'Corporate Finance, full university class', by:'Aswath Damodaran'},
+  {for:/corporate finance|managerial finance/i, v:'ci39OSFps4A', t:'Full finance course (11 hrs)', by:'Tony Bell'},
+  {for:/^financial accounting( i)?$/i, v:'eyXKvOrDoqw', t:'Full financial accounting course (11 hrs)', by:'Tony Bell'},
+  {for:/cost accounting|management accounting|managerial accounting/i, list:'PLSlzC-HFo7w7TwAnmyThgdTDL_M0xG1P6', t:'Managerial and cost accounting course', by:'Tony Bell'},
+  {for:/^economics$|microeconomics|macroeconomics/i, list:'PL8dPuuaLjXtPNZwz5_o_5uirJ8gQXnhEO', t:'Economics series (35 lessons)', by:'Crash Course'}
+];
+function videoLessons(app, c){
+  const vids = VIDEOS.filter(x => x.for.test(c.name)); if (!vids.length) return;
+  const box = document.createElement('div'); box.className = 'vl';
+  box.innerHTML = '<div class="sec"><h2>Video lessons</h2></div>';
+  vids.forEach(x => {
+    const card = document.createElement('div'); card.className = 'vcard glass';
+    card.innerHTML = `<button type="button" class="vthumb" aria-label="Play ${esc(x.t)}">${x.v ? `<img src="https://i.ytimg.com/vi/${x.v}/hqdefault.jpg" alt="" loading="lazy">` : `<span class="vcover">${esc(x.by)}</span>`}<span class="vplay"></span></button><div class="vtext"><b>${esc(x.t)}</b><small>${esc(x.by)}</small></div>`;
+    $('.vthumb', card).onclick = () => {
+      if (!navigator.onLine) return uiToast('Connect to the internet to watch.');
+      box.querySelectorAll('iframe').forEach(f => f.replaceWith(f.thumb));   /* one video at a time */
+      const f = document.createElement('iframe'); f.className = 'vframe'; f.title = x.t; f.thumb = $('.vthumb', card);
+      f.allow = 'autoplay; encrypted-media; picture-in-picture; fullscreen'; f.allowFullscreen = true;
+      f.referrerPolicy = 'strict-origin-when-cross-origin';
+      f.src = 'https://www.youtube-nocookie.com/embed/' + (x.v ? x.v + '?' : 'videoseries?list=' + x.list + '&') + 'autoplay=1&playsinline=1&rel=0';
+      f.thumb.replaceWith(f);
+    };
+    box.appendChild(card);
+  });
+  app.insertBefore(box, $('#cats', app));
+}
 function courseScreen(app,key){
   const c = courses.find(x=>slug(x)===key); if(!c) return schoolsScreen(app);
   topbar(c.code+' · '+c.name, c.school.name, '#school-'+c.school.id);
@@ -1950,6 +1983,7 @@ function courseScreen(app,key){
   let cur = courseCat[key] || (CATS.find(k => of(k.id).length) || CATS[0]).id;
   app.innerHTML = `${halfTag(c) ? '<div class="small" style="margin:4px 0 8px">Half course. Taken together with its other half in the same year.</div>' : ''}${sampleChip(c) ? `<div style="margin:4px 0 10px">${sampleChip(c)} <span class="small">${isSample(c) ? 'This course is made up. Replace it with the real course.' : 'The real code is in, the course name still needs updating.'}</span></div>` : ''}${offered(c)}<div class="cats" id="cats"></div><div id="cp"></div>`;
   courseNotesBar(app, c, mine);
+  videoLessons(app, c);
   const draw = () => {
     $('#cats').innerHTML = CATS.map(k => { const n = of(k.id).length; return `<button class="cat${n ? '' : ' off'}" data-k="${k.id}" aria-pressed="${k.id === cur}"><span class="ci"><svg viewBox="0 0 24 24" aria-hidden="true">${k.icon}</svg></span><span><b>${esc(k.name)}</b><small>${n ? n + (n === 1 ? ' file' : ' files') : 'Coming soon'}</small></span></button>`; }).join('');
     $('#cats').querySelectorAll('.cat').forEach(b => b.onclick = () => { cur = b.dataset.k; courseCat[key] = cur; draw(); });
@@ -2224,7 +2258,7 @@ const isAdmin = () => !!(S.user && S.user.admin);
 const isPaid = () => isAdmin() || !!(S.student && S.student.paidUntil && S.student.paidUntil > new Date());
 const fmtDate = d => d ? new Date(d).toLocaleDateString('en-GB',{day:'numeric',month:'short',year:'numeric'}) : '';
 const onFormPage = () => /^(account|admin|read|help|nest|about)/.test(location.hash.slice(1));
-function refresh(){ if (!onFormPage()) route(true); }
+function refresh(){ if (!onFormPage() && !document.querySelector('.vframe')) route(true); }
 
 function buildSolLinks(){
   solOf.clear(); qOf.clear();

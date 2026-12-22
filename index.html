@@ -1847,7 +1847,7 @@ function schoolsScreen(app){
     const pc = papers.filter(p=>p.course.school===s).length, nc = notes.filter(n=>n.course.school===s).length;
     const a=document.createElement('li');
     const im = SCHOOL_IMG[s.id];
-    a.innerHTML = `<a class="card scard" href="#school-${s.id}">${im ? `<img class="ph" src="${small(im[0])}" alt="${esc(im[1])}" loading="lazy" decoding="async">` : `<div class="ph none" aria-hidden="true">${s.ab}</div>`}<div class="body"><div><h3 class="title">${esc(s.name)}</h3><div class="small">${s.programmes ? s.programmes.length + ' programmes · ' : ''}${s.courses.length} courses · ${pc} papers</div></div><span class="go">›</span></div></a>`;
+    a.innerHTML = `<a class="card scard" href="#school-${s.id}">${im ? `<img class="ph" src="${small(im[0])}" alt="${esc(im[1])}" loading="lazy" decoding="async">` : `<div class="ph none" aria-hidden="true">${s.ab}</div>`}<div class="body"><div><h3 class="title">${esc(s.name)}</h3><div class="small">${s.programmes ? s.programmes.length + ' programmes · ' : ''}${s.courses.length} courses · ${pc ? pc + ' papers' : '<span class="nop">No papers yet</span>'}</div></div><span class="go">›</span></div></a>`;
     ul.appendChild(a);
   });
 }
@@ -1863,7 +1863,7 @@ function schoolScreen(app,id){
     const c = courses.find(x=>x.code===code);
     const pc = papersX.filter(p=>p.course===c).length, nc = notes.filter(n=>n.course===c).length;
     const li=document.createElement('li');
-    li.innerHTML = `<a class="card course" href="#course-${slug(c)}"><div><div class="code">${esc(code)}</div><h3 class="title">${esc(name)}</h3><div class="small">${pc} papers</div></div><span class="chip lv">${LEVELS[lvl]}</span></a>`;
+    li.innerHTML = `<a class="card course${pc ? '' : ' np'}" href="#course-${slug(c)}"><div><div class="code">${esc(code)}</div><h3 class="title">${esc(name)}</h3><div class="small">${pc ? pc + ' papers' : '<span class="nop">No papers yet</span>'}</div></div><span class="chip lv">${LEVELS[lvl]}</span></a>`;
     ul.appendChild(li);
   });
 }
@@ -1871,7 +1871,7 @@ function schoolScreen(app,id){
 function courseCard(c, withLevel, nm){
   const pc = papersX.filter(p=>p.course===c).length, nc = notes.filter(n=>n.course===c).length;
   const li=document.createElement('li');
-  li.innerHTML = `<a class="card course" href="#course-${slug(c)}"><div><div class="code">${esc(c.code)}</div><h3 class="title">${esc(nm||c.name)}</h3><div class="small">${pc} papers${halfTag(c)}</div>${sampleChip(c) ? `<div style="margin-top:6px">${sampleChip(c)}</div>` : ''}</div>${withLevel?`<span class="chip lv">${LEVELS[c.lvl]}</span>`:''}</a>`;
+  li.innerHTML = `<a class="card course${pc ? '' : ' np'}" href="#course-${slug(c)}"><div><div class="code">${esc(c.code)}</div><h3 class="title">${esc(nm||c.name)}</h3><div class="small">${pc ? pc + ' papers' : '<span class="nop">No papers yet</span>'}${halfTag(c)}</div>${sampleChip(c) ? `<div style="margin-top:6px">${sampleChip(c)}</div>` : ''}</div>${withLevel?`<span class="chip lv">${LEVELS[c.lvl]}</span>`:''}</a>`;
   return li;
 }
 function programmesScreen(app,s){
@@ -1883,7 +1883,7 @@ function programmesScreen(app,s){
   s.programmes.forEach(p=>{
     const codes = new Set(); [1,2,3,4].forEach(y=>(p.years[y]||[]).forEach(c=>codes.add(c)));
     const li=document.createElement('li');
-    li.innerHTML = `<a class="card prog" href="#prog-${s.id}-${p.id}-${Math.min(...Object.keys(p.years).map(Number))}"><div class="chips"><span class="chip hot">${esc(p.degree)}</span><span class="chip">Years ${Math.min(...Object.keys(p.years).map(Number))} to ${Math.max(...Object.keys(p.years).map(Number))}</span>${p.from ? '<span class="chip">After BBA/BAC/MKT</span>' : ''}</div><h3 class="title">${esc(p.name)}</h3><div class="small">${codes.size} courses</div></a>`;
+    li.innerHTML = `<a class="card prog" href="#prog-${s.id}-${p.id}-${Math.min(...Object.keys(p.years).map(Number))}"><div class="chips"><span class="chip hot">${esc(p.degree)}</span><span class="chip">Years ${Math.min(...Object.keys(p.years).map(Number))} to ${Math.max(...Object.keys(p.years).map(Number))}</span>${p.from ? '<span class="chip">After BBA/BAC/MKT</span>' : ''}</div><h3 class="title">${esc(p.name)}</h3><div class="small">${codes.size} courses · ${(() => { const w = new Set(papersX.filter(x => codes.has(x.course.code)).map(x => x.course.code)).size; return w ? w + ' with papers' : '<span class="nop">No papers yet</span>'; })()}</div></a>`;
     ul.appendChild(li);
   });
 }
@@ -2308,7 +2308,7 @@ function accountScreen(app){
       <div class="btnrow"><button class="btn pri" id="si">Sign in</button><button class="btn" id="su">Create account</button></div>
       ${FB.google ? '<div class="btnrow"><button class="btn" id="gg">Continue with Google</button></div>' : ''}
       <p class="msg" id="msg" role="alert"></p></div>
-      ${installPanel()}<p class="small" style="text-align:center"><a href="#guide">How to use this app</a></p>`;
+      <p class="small" style="text-align:center"><a href="#guide">How to use this app</a></p>`;
     const msg = t => { $('#msg').textContent = t; };
     const run = async fn => { msg(''); try { await fn(); } catch(e) { msg(niceErr(e)); } };
     $('#si').onclick = () => run(() => FB.signIn($('#em').value.trim(), $('#pw').value));
@@ -2321,7 +2321,7 @@ function accountScreen(app){
     <div class="chips" style="margin-top:10px">${paid ? `<span class="chip hot">Access active${isAdmin() ? ' (admin)' : until ? ' until ' + fmtDate(until) : ''}</span>` : '<span class="chip">No access yet</span>'}</div></div>
     ${paid ? '' : paymentPanel(S.cfg || {})}
     <div id="mypay"></div>
-    ${installPanel()}<div class="btnrow" style="margin:16px 0">${isAdmin() ? '<a class="btn pri" href="#admin" style="text-decoration:none">Open admin</a>' : ''}<button class="btn" id="ep">Edit profile</button><a class="btn" href="#guide" style="text-decoration:none">How to use the app</a><a class="btn" href="#about" style="text-decoration:none">About</a><button class="btn" id="so">Sign out</button></div>`;
+    <div class="btnrow" style="margin:16px 0">${isAdmin() ? '<a class="btn pri" href="#admin" style="text-decoration:none">Open admin</a>' : ''}<button class="btn" id="ep">Edit profile</button><a class="btn" href="#guide" style="text-decoration:none">How to use the app</a><a class="btn" href="#about" style="text-decoration:none">About</a><button class="btn" id="so">Sign out</button></div>`;
   $('#ep').onclick = () => showProfileGate(true);
   $('#so').onclick = async () => { await FB.signOut(); };
   const drawPay = async () => {
@@ -3140,40 +3140,6 @@ function tipsScreen(app){
   draw();
 }
 
-
-/* ---------- Get the app (Android download + iPhone home screen) ---------- */
-const APK_URL = 'https://github.com/mulundugabani-maker/cbu-papers/releases/latest/download/Study-Nest.apk';
-function installKind(){
-  try {
-    const ua = navigator.userAgent || '';
-    if ((window.Capacitor && window.Capacitor.isNativePlatform && window.Capacitor.isNativePlatform()) || /\bwv\b/.test(ua)) return '';
-    if ((window.matchMedia && window.matchMedia('(display-mode: standalone)').matches) || navigator.standalone) return '';
-    if (/Android/i.test(ua)) return 'android';
-    if (/iPhone|iPad|iPod/i.test(ua) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1)) return 'ios';
-  } catch (e) {}
-  return '';
-}
-function installPanel(){
-  const k = installKind(); if (!k) return '';
-  const st = (n, t, b) => `<div class="gstep"><span class="n">${n}</span><div><b>${t}</b><p>${b}</p></div></div>`;
-  if (k === 'android') return `<div class="panel pad getapp"><h2 class="ph2">Get the Android app</h2>
-    <p class="small" style="margin:0 0 10px">Opens faster, sits on your home screen and updates itself.</p>
-    <div class="btnrow" style="margin:0 0 12px"><a class="btn pri" href="${APK_URL}" rel="noopener">Download the app</a></div>
-    ${st(1, 'Tap Download the app', 'If your browser says the file may be harmful, tap Download anyway. It is our own app.')}
-    ${st(2, 'Open the file', 'Tap the download notification, or open Files, then Downloads, then Study-Nest.apk.')}
-    ${st(3, 'Allow the install', 'If Android asks, switch on Allow from this source, go back and tap Install.')}
-    ${st(4, 'Play Protect warning?', 'Tap More details, then Install anyway.')}
-    ${st(5, 'Open Study Nest', 'When a new version is ready, the app tells you and updates in one tap.')}
-    <p class="small" style="margin:10px 0 0">Tip: if this page is open inside WhatsApp or Facebook, tap the three dots and choose Open in Chrome first.</p></div>`;
-  return `<div class="panel pad getapp"><h2 class="ph2">Add Study Nest to your iPhone</h2>
-    <p class="small" style="margin:0 0 10px">iPhone cannot install Android apps, but you can put Study Nest on your home screen. It opens full screen like an app.</p>
-    ${st(1, 'Open this page in Safari', 'If you are in WhatsApp or another app, tap its share or three dots menu and choose Open in Safari.')}
-    ${st(2, 'Tap the Share button', 'The square with an arrow pointing up, at the bottom of the screen (top right on iPad).')}
-    ${st(3, 'Tap Add to Home Screen', 'Scroll down the list if you cannot see it.')}
-    ${st(4, 'Tap Add', 'Keep the name Study Nest. If you see Open as Web App, leave it on.')}
-    ${st(5, 'Open it from your home screen', 'Sign in once and you are set.')}</div>`;
-}
-
 /* ---------- 5. Tutorial and guide ---------- */
 const TOUR = [
   {i:'<path d="M2 9l10-5 10 5-10 5z"/><path d="M6 11v5c0 1.5 3 3 6 3s6-1.5 6-3v-5"/>', t:'Welcome to Study Nest', b:'Your library of Copperbelt University past papers, notes and revision guides, with a class to study alongside. A 1-minute tour shows you around.'},
@@ -3184,8 +3150,6 @@ const TOUR = [
   {i:'<path d="M4 5h16v11H9l-5 4z"/><path d="M8 9h8M8 12h5"/>', t:'Talk to the Help desk', b:'Stuck, stressed, or a problem with access or money? Open Help and send us a message. Your daily motivation and study tip live there too.'},
   {i:'<path d="M12 2.5l2.4 1.7 2.9-.2 1.2 2.7 2.6 1.4-.4 2.9 1.5 2.5-1.5 2.5.4 2.9-2.6 1.4-1.2 2.7-2.9-.2-2.4 1.7-2.4-1.7-2.9.2-1.2-2.7-2.6-1.4.4-2.9L1.8 12l1.5-2.5-.4-2.9 2.6-1.4 1.2-2.7 2.9.2z"/><path d="M8 12.2l3 3 5-5.4"/>', t:'Get your blue tick', b:'Members with active access get a blue tick next to their name. Create an account, pay by mobile money, send the reference, and you are in.'}
 ];
-(function(){ const k = installKind(); if (!k) return;
-  TOUR.splice(TOUR.length - 1, 0, {i:'<rect x="7" y="2.5" width="10" height="19" rx="2.5"/><path d="M12 8v6M9.5 11.5L12 14l2.5-2.5"/>', t: k === 'android' ? 'Get the Android app' : 'Add it to your home screen', b: k === 'android' ? 'Tap Download the app in the guide or your Account, open the file and tap Install. Updates then happen inside the app.' : 'In Safari tap the Share button, then Add to Home Screen, to put the Study Nest icon on your iPhone.'}); })();
 function maybeTour(){
   if (needProfile() || $('#pgate')) return;
   try { if (localStorage.getItem('sn-onb-v1')) return; } catch (e) { return; }
@@ -3197,8 +3161,6 @@ const ONB=[
   {img:'img/p2.jpg',pos:'50% 35%',t:'Study together',b:'Join your class room or a private group of five in the Nest tab. Keep it to schoolwork and be kind.'},
   {img:'img/hero1.jpg',pos:'50% 30%',t:'Get your blue tick',b:'Create an account, pay by mobile money, send the reference, and your access switches on.'}
 ];
-(function(){ const k = installKind(); if (!k) return;
-  ONB.splice(ONB.length - 1, 0, {img:'img/hero2.jpg', pos:'50% 30%', t: k === 'android' ? 'Get the Android app' : 'Add it to your home screen', b: k === 'android' ? 'Open the How to use guide or Account and tap Download the app. Then open the file and tap Install.' : 'In Safari tap Share, then Add to Home Screen, and Study Nest opens like an app on your iPhone.'}); })();
 function startTour(){
   if ($('#tour')) return;
   let i = 0, x0 = null; const el = document.createElement('div'); el.id = 'tour'; el.className = 'ob'; el.setAttribute('role', 'dialog'); el.setAttribute('aria-modal', 'true'); el.setAttribute('aria-label', 'Welcome');
@@ -3231,9 +3193,7 @@ function guideScreen(app){
   topbar('How to use the app', 'A one-minute guide', '#home');
   app.innerHTML = `<div class="panel pad"><h2 class="ph2">Getting around</h2>${TOUR.slice(1).map((s, k) => `<div class="gstep"><span class="n">${k + 1}</span><div><b>${esc(s.t)}</b><p>${esc(s.b)}</p></div></div>`).join('')}
     <div class="btnrow"><button class="btn pri" id="gt">Replay the quick tour</button></div></div>
-    ${installPanel()}
     <div class="sec"><h2>Common questions</h2></div><div class="panel pad">
-    <details class="faq"><summary>How do I install the app?</summary><p>Android: open this site in Chrome and tap Download the app in the guide or your Account, then open the file and tap Install. iPhone: open this site in Safari, tap the Share button, then Add to Home Screen.</p></details>
     <details class="faq"><summary>Do I need an account?</summary><p>You can browse schools and courses without one. To read a paper you need an account with active access.</p></details>
     <details class="faq"><summary>How do I get access?</summary><p>Open Account, create an account, send the mobile money payment and type the reference. Access switches on once the payment is checked, usually within a day.</p></details>
     <details class="faq"><summary>Why does a file have a different name or type?</summary><p>When files are uploaded, the app reads inside them to work out whether they are exams, tests, notes or tutorials, and names them by their topic. If you spot a wrong label, tell us in the Help desk.</p></details>
@@ -3920,4 +3880,84 @@ var a=document.getElementById('app');if(a)imgs.observe(a,{childList:true,subtree
 })();
 </script>
 
+<style id="clearglass">
+/* ===== Clear Liquid Glass: near-transparent surfaces, bright specular edges, very light blur, only on floating bars, pills and sheets ===== */
+:root{
+  --cg-fill:rgba(255,255,255,.08); --cg-fill2:rgba(255,255,255,.12); --cg-edge:rgba(255,255,255,.28); --cg-top:rgba(255,255,255,.45); --cg-bot:rgba(255,255,255,.12);
+  --cg-ring:rgba(0,0,0,0); --cg-sh:0 8px 24px rgba(0,0,0,.12); --cg-item:rgba(255,255,255,.05); --cg-hair:rgba(255,255,255,.12);
+  --cg-blur:blur(10px) saturate(140%);
+}
+:root[data-theme="light"]{
+  --cg-fill:rgba(255,255,255,.25); --cg-fill2:rgba(255,255,255,.34); --cg-edge:rgba(255,255,255,.28); --cg-ring:rgba(20,50,38,.10); --cg-item:rgba(255,255,255,.34); --cg-hair:rgba(20,50,38,.10);
+}
+/* 1. floating bars and pills: clear tint + crisp 1px edge + top shine + bottom rim + wide soft shadow */
+html body #topwrap #topbar::before,
+html body #topwrap #topbar .tr .ib,
+html body #dock,
+html body .mu-fab,
+html body .mu-p,
+html body .ai-sh,
+html body .dlg{
+  background:var(--cg-fill)!important;background-image:none!important;
+  border:1px solid var(--cg-edge)!important;
+  box-shadow:inset 0 1px 0 var(--cg-top),inset 0 -1px 0 var(--cg-bot),0 0 0 .5px var(--cg-ring),var(--cg-sh)!important;
+  -webkit-backdrop-filter:var(--cg-blur)!important;backdrop-filter:var(--cg-blur)!important;
+}
+html body #topwrap #topbar::before{border-radius:9999px!important}
+html body #topwrap #topbar::after{display:none!important}
+html body #dock::before,html body #dock::after{display:none!important}
+html body #dock{border-radius:9999px!important}
+html body #topwrap #topbar .tr .ib,html body .mu-fab{border-radius:9999px!important}
+html body .ai-sh{border-radius:28px 28px 0 0!important}
+html body .mu-p,html body .dlg{border-radius:28px!important}
+/* sheets open over a plain dim, never a second blur inside a blur */
+html body .ai-ov,html body .dlg-ov{-webkit-backdrop-filter:none!important;backdrop-filter:none!important;background:rgba(4,10,7,.28)!important}
+/* chips on the bar: clear tint, no blur of their own */
+html body #topwrap #topbar>img,html body #topwrap #topbar>.back{background:var(--cg-fill2)!important;border:1px solid var(--cg-edge)!important;border-radius:9999px!important;
+  box-shadow:inset 0 1px 0 var(--cg-top),inset 0 -1px 0 var(--cg-bot)!important;-webkit-backdrop-filter:none!important;backdrop-filter:none!important}
+html body #topwrap #topbar>img.brand{background:transparent!important;border-color:transparent!important;box-shadow:none!important}
+html body #topwrap #topbar h1{color:var(--fg)!important;font-weight:700!important;letter-spacing:.12em!important}
+html body #topwrap #topbar small{color:var(--muted)!important}
+:root[data-theme="dark"] #topbar h1,:root[data-theme="dark"] #topbar small{text-shadow:0 1px 6px rgba(0,0,0,.35)!important}
+:root[data-theme="light"] #topbar h1,:root[data-theme="light"] #topbar small{text-shadow:none!important}
+/* dock: active tab is a bright pill, the rest stay clear */
+html body #dock a{background:transparent!important;border-radius:9999px!important;color:var(--fg)!important;opacity:.78}
+html body #dock a[aria-current="page"]{background:var(--accent,#1f8a5b)!important;color:var(--accent-fg,#fff)!important;opacity:1;box-shadow:inset 0 1px 0 rgba(255,255,255,.4)!important}
+/* ask-AI pill stays a clear primary action */
+html body .ai-fab{border-radius:9999px!important}
+/* 2. scrolling content: NO backdrop-filter. Plain clear tint plus a 1px hairline */
+html body main#app,html body main#app *{-webkit-backdrop-filter:none!important;backdrop-filter:none!important}
+html body main#app :is(.card,.cat,.panel,.stat,.reader,details.grp,.search,select,.views,.seg,.quicks a,.hs,.prow){
+  background:var(--cg-item)!important;background-image:none!important;border:1px solid var(--cg-hair)!important;box-shadow:none!important}
+html body main#app :is(.chip,.fchip){background:var(--cg-item)!important;border:1px solid var(--cg-hair)!important;border-radius:9999px!important;box-shadow:none!important}
+html body main#app :is(.chip.hot,.fchip[aria-pressed="true"],.cat[aria-pressed="true"],.views button[aria-pressed="true"]){background:var(--accent,#1f8a5b)!important;color:var(--accent-fg,#fff)!important;border-color:transparent!important}
+html body main#app :is(.card,.cat,details.grp){border-radius:22px!important}
+html body main#app .row-item{background:transparent!important;border-color:var(--cg-hair)!important}
+/* 3. papers: courses and programmes with no papers are marked */
+.nop{display:inline-block;padding:1px 9px;border-radius:9999px;border:1px dashed var(--cg-hair);color:var(--muted);font-size:.72rem;font-weight:600;white-space:nowrap}
+html body main#app .card.np .title,html body main#app .card.np .code{opacity:.62}
+/* 4. performance: animate only transform and opacity, promote the floating layers */
+html body #topwrap,html body #dock,html body .mu-fab,html body .ai-fab{will-change:transform;transform:translateZ(0)}
+html body #dock a,html body main#app *{transition-property:transform,opacity!important}
+/* 5. reduced-blur mode: automatic on slow phones, or when the system asks for less transparency */
+html.lite body #topwrap #topbar::before,html.lite body #topwrap #topbar .tr .ib,html.lite body #dock,html.lite body .mu-fab,html.lite body .mu-p,html.lite body .ai-sh,html.lite body .dlg{
+  -webkit-backdrop-filter:none!important;backdrop-filter:none!important;background:rgba(14,30,24,.62)!important}
+:root[data-theme="light"].lite body #topwrap #topbar::before,:root[data-theme="light"].lite body #topwrap #topbar .tr .ib,:root[data-theme="light"].lite body #dock,:root[data-theme="light"].lite body .mu-fab,:root[data-theme="light"].lite body .mu-p,:root[data-theme="light"].lite body .ai-sh,:root[data-theme="light"].lite body .dlg{background:rgba(255,255,255,.78)!important}
+@media (prefers-reduced-transparency:reduce){
+  html body #topwrap #topbar::before,html body #topwrap #topbar .tr .ib,html body #dock,html body .mu-fab,html body .mu-p,html body .ai-sh,html body .dlg{-webkit-backdrop-filter:none!important;backdrop-filter:none!important;background:var(--surface,#12201a)!important}}
+@supports not ((backdrop-filter:blur(1px)) or (-webkit-backdrop-filter:blur(1px))){
+  html body #topwrap #topbar::before,html body #topwrap #topbar .tr .ib,html body #dock,html body .mu-fab,html body .mu-p,html body .ai-sh,html body .dlg{background:var(--surface,#12201a)!important}}
+</style>
+<script>
+/* Reduced-blur mode: turns on by itself when the phone is slow (few cores, little memory, or low frame rate while the app opens) and is remembered. */
+(function(){
+  var K='sn-lite', de=document.documentElement;
+  try { var v = localStorage.getItem(K); if (v === '1') { de.classList.add('lite'); return; } if (v === '0') return; } catch (e) {}
+  var weak = (navigator.deviceMemory && navigator.deviceMemory <= 2) || (navigator.hardwareConcurrency && navigator.hardwareConcurrency <= 2);
+  if (weak) { de.classList.add('lite'); try { localStorage.setItem(K, '1'); } catch (e) {} return; }
+  var n = 0, t0 = 0, slow = 0;
+  function f(t){ if (t0) { if (t - t0 > 45) slow++; } t0 = t; if (++n < 90) requestAnimationFrame(f); else if (slow > 30) { de.classList.add('lite'); try { localStorage.setItem(K, '1'); } catch (e) {} } }
+  setTimeout(function(){ requestAnimationFrame(f); }, 3000);
+})();
+</script>
 </body></html>

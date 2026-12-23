@@ -1215,7 +1215,7 @@ const BUS_CAT = {
   'BS 120':'Financial Accounting','BS 110':'Economics','BS 150':'Business Management','BS 140':'Mathematical Analysis','BS 151':'Business Communication','BS 190':'Business Law',
   'ACC 2110':'Financial Accounting II','BS 222':'Cost Accounting','ACC 3140':'Advanced Cost Accounting','BUS 2240':'Commercial Law','BS 242':'Statistics','BS 224':'Corporate Finance','BS 240':'Data Processing','ECO 2210':'Principles of Macroeconomics',
   'ACC 3110':'Advanced Financial Accounting','ACC 3120':'Auditing I','ACC 3130':'Taxation','FIN 3310':'Advanced Corporate Finance',
-  'ACC 4110':'Auditing II','ACC 4120':'Advanced Management Accounting','ACC 4130':'Public Sector Accounting','BUS 4900':'Research Project',
+  'BS 420':'Advanced Financial Reporting','BS 421':'Financial Management and Investment Policy','BS 422':'Contemporary Issues in Accounting','BS 425':'Advanced Audit and Assurance','BS 450':'Strategy and Strategic Management','ACC 4110':'Auditing II','ACC 4120':'Advanced Management Accounting','ACC 4130':'Public Sector Accounting','BUS 4900':'Research Project',
   'BUS 2210':'Organisational Behaviour','BS 260':'Marketing','BUS 3110':'Operations Management','BUS 3120':'Human Resource Management','BS 361':'Entrepreneurship',
   'BS 310':'Managerial Economics','BS 320':'Financial Reporting','BS 322':'Advanced Cost Accounting','BS 325':'Auditing','BS 327':'Taxation','BS 341':'Operations Research','BS 343':'Production and Operations Management','BS 350':'Portfolio Management and Investment Theory','BS 380':'Personnel Administration and Labour Relations','BS 390':'Company Law',
   'BUS 4110':'Strategic Management','BUS 4120':'International Business','BUS 4130':'Business Ethics',
@@ -1259,7 +1259,7 @@ const BUS_PROGS = [
   {id:'pp', name:'Public Procurement', degree:'BSc', years:{1:Y1,2:['PRO 2110','PRO 2120','BUS 2240','BS 242','ECO 2210'],3:['PRO 3110','PRO 3120','PRO 3130','FIN 3310'],4:['PRO 4110','PRO 4120','PRO 4130','BUS 4900']}},
   {id:'ps', name:'Purchasing and Supply', degree:'BSc', years:{1:Y1,2:['PUR 2110','PUR 2120','BUS 2240','BS 242','ECO 2210'],3:['PUR 3110','PUR 3120','PUR 3130','FIN 3310'],4:['PUR 4110','PUR 4120','PUR 4130','BUS 4900']}},
   {id:'ba', name:'Business Administration', degree:'BSc', from:'cmn', years:{3:['BS 310','BS 341','BS 343','BS 350','BS 360','BS 380','BS 390'],4:['BUS 4110','BUS 4120','BUS 4130','BUS 4900']}},
-  {id:'acc', name:'Accountancy', degree:'BSc', from:'cmn', names:{'BS 343':'Production Management'}, years:{3:['BS 320','BS 322','BS 325','BS 327','BS 341','BS 343','BS 390'],4:['ACC 4110','ACC 4120','ACC 4130','BUS 4900']}},
+  {id:'acc', name:'Accountancy', degree:'BSc', from:'cmn', names:{'BS 343':'Production Management'}, years:{3:['BS 320','BS 322','BS 325','BS 327','BS 341','BS 343','BS 390'],4:['BS 420','BS 421','BS 422','BS 425','BS 450']}},
   {id:'eco', name:'Economics', degree:'BSc', years:{1:['BEC 110','BEC 120','BEC 130','BEC 140','BEC 150','BEC 190'],2:['BEC 210','BEC 220','BEC 230','BEC 240','BEC 242','BEC 244'],3:['BEC 310','BEC 320','BEC 330','BEC 340','BEC 350','BEC 360'],4:['BEC 400','BEC 410','BEC 411','BEC 420','BEC 440','BEC 442']}}
 ];
 const SCHOOLS = [
@@ -1949,9 +1949,13 @@ function manageList(host, items, done){
    Sorted by course. TO ADD A VIDEO: add ['code','title','tutor'] under a course (5 at most reads well).
    code = what comes after watch?v=  or after list=  . match = words in the course name. yr = only that year. */
 const VIDEOS = [
+ {match:/advanced audit/i, items:[['PLETfu1oU9uLxidg0BIewoBkSnaCcH1NEf','Advanced audit and assurance (ACCA AAA)','Playlist'],['PLoh0wibP04Cv1dy4SRfrkvk9sAvLhAQp-','Lectures and past paper solutions','Playlist'],['PLj3BYffFjxlJ4EhBJJxR7hhyMpk1GQlIP','Full advanced audit course','Owais Mirchawala'],['PLvXG5IKPl2zicejGehdnxYBq24OeNsT8m','Advanced audit, assurance and forensics','Ezikan Academy'],['2Brx-XtJmHY','Group audits','OpenTuition']]},
+ {match:/strategic management/i, items:[['PL4D10912842BB6EF4','Business strategy lectures','MSU Billings'],['PL1C1BA88BD78AE49A','Strategic management','Prof. R. Srinivasan'],['PL03A70BC250C931F0','Strategic management lecture series','Prof. K. Chakravarti'],['PLWySm7JMfPqM9w2DneDNo0Xc2rVcm3MY3','Mastering strategic management','Playlist'],['PLmdVCZZvBCT33ShcbSNNX9PoyY6THkopH','Strategy basics','Playlist']]},
+ {match:/contemporary issues in accounting/i, items:[['PLk2yg8hkVi_9JjTTXzsHuSlo7bjHIdUfL','Accounting and reporting issues (podcast)','PwC'],['PLsBoleBRJKQ7JJjx4f9vfL5yEFLGfXjzc','Current issues in the profession (podcast)','Accounting Today']]},
+ {match:/^advanced financial reporting$/i, items:[['PLmUbQTm6HpXpCgM2KVDocSUVr20b6UZDl','Consolidated statements (IFRS 10)','FOG Accountancy Tutorials']]},
  {match:/^financial accounting( i)?$/i, items:[['eyXKvOrDoqw','Full financial accounting course','Tony Bell'],['PLr0o467TparUFDEb1XtuliTsRyc9DfyO7','Financial accounting lectures','Nhyira Premium'],['PLxP0KZzCGFYMghlw8ObWScuUwepqjXjbB','Financial accounting, complete playlist','Playlist'],['PLvXG5IKPl2zh7j7rv0A77GC8wYRc2-2fg','Branch accounts','Ezikan Academy'],['PLmUbQTm6HpXpCgM2KVDocSUVr20b6UZDl','Consolidated statements (IFRS 10)','FOG Accountancy Tutorials']]},
  {match:/cost accounting|management accounting|managerial accounting/i, items:[['PLSlzC-HFo7w7TwAnmyThgdTDL_M0xG1P6','Managerial and cost accounting','Tony Bell'],['PLxP0KZzCGFYMwALTIed69BNuyQRbg8_a_','Cost accounting full course','Farhat Lectures'],['PLfGIgQ5MF87B_gFJ5t1ulFop6ZBx7mMbe','Managerial accounting full course','Playlist'],['PLM9WI-4yn8BIDKcbNcwKbvlh7W1p7TY3s','Chapters and exercises','Playlist'],['PLJ_81_DlRlyecX0A3ajkTVmpIeeU_uzHg','Cost accounting lectures','Playlist']]},
- {match:/corporate finance|managerial finance/i, items:[['PLUkh9m2BorqkKMOj0LkU8JCeDlk4k8P-A','Corporate finance class','Aswath Damodaran'],['ci39OSFps4A','Full finance course','Tony Bell']]},
+ {match:/corporate finance|managerial finance|financial management and investment/i, items:[['PLUkh9m2BorqkKMOj0LkU8JCeDlk4k8P-A','Corporate finance class','Aswath Damodaran'],['ci39OSFps4A','Full finance course','Tony Bell']]},
  {match:/^(principles of )?economics$|microeconomics/i, items:[['PLTjEimbqDkpBL55W6wye1jTcYePjehkT3','Principles of microeconomics','Playlist'],['PLFOifyHnwygCeRRHPRka4bBmSVHojHC1Y','Microeconomics lectures','Playlist'],['PLO5HOEWTjLewe6hAOpkE0WCEzhdnfmJup','Introduction to microeconomics','Playlist'],['PL8dPuuaLjXtPNZwz5_o_5uirJ8gQXnhEO','Economics series','Crash Course'],['PLAEA5E9ACA1508F92','Micro and macro lessons','Khan Academy']]},
  {match:/macroeconomics/i, items:[['PL-uRhZ_p-BM52EbMG1NR1ZfG9tEvcxE4u','Principles of macroeconomics','Marginal Revolution University'],['PLTjEimbqDkpDBeWbWT6kBkK3nxNoHhxYZ','Macroeconomics topics','Playlist'],['PLB7F651B702FB8DC8','Macroeconomics lectures','Dr. Kelly'],['PL8dPuuaLjXtPNZwz5_o_5uirJ8gQXnhEO','Economics series','Crash Course'],['PLAEA5E9ACA1508F92','Micro and macro lessons','Khan Academy']]},
  {match:/^(general )?mathematics$|^business mathematics$|mathematics for the built/i, yr:1, items:[['PLDesaqWTN6ESsmwELdrzhcGiRhk5DjwLP','College algebra and trigonometry','Playlist'],['PL_87SXcKvr8XE7TqchbCv9avRjojKZHJv','Precalculus','Playlist'],['PL_87SXcKvr8Um4LpIg4_n0tTNdYAm97se','Preparing for calculus','Playlist'],['PLJKlhidJ6Q_u1F4pf6_VRUUbIalmTqPmv','College algebra full course','Playlist'],['PL0o_zxa4K1BWYThyV4T2Allw6zY0jEumv','Calculus lessons','The Organic Chemistry Tutor']]},
@@ -4193,5 +4197,33 @@ html.lite body #topwrap #topbar::before,html.lite body #topwrap #topbar .tr .ib,
   d.querySelector('.x').onclick=function(){d.remove();document.body.classList.remove('hasget')};
   document.body.insertBefore(d,document.body.firstChild);
   document.body.style.setProperty('--getapp',d.offsetHeight+'px');document.body.classList.add('hasget');
+})();</script>
+<script id="apk-progress">(function(){
+  var busy=false, LOCAL='Study-Nest.apk';   /* upload the APK next to index.html */
+  document.addEventListener('click',function(e){
+    var a=e.target.closest&&e.target.closest('a[href="'+APK_URL+'"]');
+    if(!a||a.dataset.direct) return;
+    e.preventDefault(); if(busy) return; busy=true;
+    var label=a.textContent;
+    function say(t,p){a.textContent=t;a.style.backgroundImage=p==null?'':'linear-gradient(90deg,rgba(43,191,134,.45) '+p+'%,transparent '+p+'%)'}
+    say('Starting...',0);
+    fetch(LOCAL,{cache:'no-store'}).then(function(r){
+      if(!r.ok||!r.body||/text\/html/.test(r.headers.get('content-type')||'')) throw new Error('missing');
+      var total=+r.headers.get('content-length')||0, got=0, parts=[], rd=r.body.getReader();
+      return (function next(){return rd.read().then(function(x){
+        if(x.done) return new Blob(parts,{type:'application/vnd.android.package-archive'});
+        parts.push(x.value); got+=x.value.length;
+        var pc=total?Math.min(99,Math.round(got/total*100)):null;
+        say(pc==null?(got/1048576).toFixed(1)+' MB':pc+'%',pc); return next();
+      })})();
+    }).then(function(blob){
+      var l=document.createElement('a'); l.href=URL.createObjectURL(blob); l.download=LOCAL; document.body.appendChild(l); l.click(); l.remove();
+      say('Downloaded',100);
+      if(window.uiToast) uiToast('Open Study-Nest.apk from your downloads, then tap Install.');
+      setTimeout(function(){URL.revokeObjectURL(l.href);say(label);busy=false},8000);
+    }).catch(function(){   /* APK not on the site yet: use the GitHub link */
+      say(label); busy=false; a.dataset.direct='1'; a.click(); delete a.dataset.direct;
+    });
+  },true);
 })();</script>
 </body></html>

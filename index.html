@@ -4322,6 +4322,25 @@ html body main#app a.card.course::after{content:""!important;display:block!impor
 /* kept from the last fix */
 html body main#app,html body main#app>*{animation:none!important}
 html body main#app .dots{transform:scale(.7);transform-origin:right center;background:transparent!important;border-color:transparent!important;box-shadow:none!important}
+
+/* liquid glass on the home cards: hero, search, shortcuts, tutorials and groups */
+html:root[data-theme] body .ambient{background:radial-gradient(70% 42% at 0% 0%,rgba(46,170,116,.22),transparent 70%),radial-gradient(60% 24% at 100% 46%,rgba(0,160,220,.20),transparent 70%),radial-gradient(70% 26% at 0% 68%,rgba(140,100,235,.16),transparent 70%),radial-gradient(75% 45% at 100% 100%,rgba(40,170,140,.20),transparent 70%)!important}
+html:root body main#app#app#app :is(.quicks a,.nestfeat){position:relative;background:transparent!important;background-image:none!important;border:1px solid var(--glass-rim)!important;overflow:hidden;isolation:isolate;
+  box-shadow:inset 0 1px 0 var(--glass-specular-top),inset 0 -1px 0 var(--glass-specular-bottom),inset 1px 0 0 var(--glass-specular-side),inset -1px 0 0 var(--glass-specular-side)!important}
+html:root body main#app#app#app .quicks a{border-radius:26px!important;padding:10px 4px 12px!important;gap:6px}
+html:root body main#app#app#app .nestfeat{border-radius:28px!important}
+html:root body main#app#app#app .quicks span{background:transparent!important;border:1px solid var(--glass-rim)!important;box-shadow:inset 0 1px 0 var(--glass-specular-top),inset 0 -1px 0 var(--glass-specular-bottom)!important}
+html:root body main#app#app#app .nestfeat b{color:var(--fg)!important}
+html:root body main#app#app#app .nestfeat small{color:var(--muted)!important}
+html:root body main#app#app#app .nestfeat .nf-b{background:transparent!important;color:var(--fg)!important;border:1px solid var(--glass-rim)!important;box-shadow:inset 0 1px 0 var(--glass-specular-top),inset 0 -1px 0 var(--glass-specular-bottom)!important}
+html:root body main#app#app#app .hero{border:1px solid var(--glass-rim)!important;border-radius:28px!important;overflow:hidden}
+html:root body main#app#app#app .hsearch{background:transparent!important;border:1px solid rgba(255,255,255,.4)!important;border-radius:9999px!important;overflow:hidden;clip-path:inset(0 round 9999px);
+  -webkit-backdrop-filter:blur(6px) saturate(140%)!important;backdrop-filter:blur(6px) saturate(140%)!important;box-shadow:inset 0 1px 0 rgba(255,255,255,.72),inset 0 -1px 0 rgba(255,255,255,.28)!important}
+html:root body main#app#app#app .hsearch input{background:transparent!important;border:0!important;box-shadow:none!important;color:#fff!important}
+html:root body main#app#app#app .hsearch button{background:transparent!important;color:#fff!important;border:1px solid rgba(255,255,255,.55)!important;border-radius:9999px!important;box-shadow:inset 0 1px 0 rgba(255,255,255,.72)!important}
+/* rainbow water edge */
+html body main#app#app#app :is(.quicks a,.nestfeat,.hero,.hsearch)::after{content:""!important;display:block!important;position:absolute;inset:0;padding:1.5px;border-radius:inherit;pointer-events:none;z-index:3;background:var(--lens-iridescence)!important;width:auto;height:auto;border:0;transform:none;
+  -webkit-mask:linear-gradient(#000 0 0) content-box,linear-gradient(#000 0 0);mask:linear-gradient(#000 0 0) content-box,linear-gradient(#000 0 0);-webkit-mask-composite:xor;mask-composite:exclude}
 </style>
 <script id="install-app">(function(){
   var k=installKind(); if(!k) return;   /* already in the app, or on a computer */

@@ -14,6 +14,7 @@ on:
 
 permissions:
   contents: write
+  pages: write
 
 jobs:
   build:
@@ -307,3 +308,19 @@ jobs:
           tag_name: apk-${{ github.run_number }}
           name: Android app ${{ github.run_number }}
           files: Study-Nest.apk
+
+      - name: Put the newest APK on the website (for the download button)
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          cp Study-Nest.apk /tmp/Study-Nest.apk
+          rm -f Study-Nest.apk
+          git config user.name "github-actions"
+          git config user.email "actions@users.noreply.github.com"
+          git fetch origin "${{ github.ref_name }}"
+          git checkout -f -B publish FETCH_HEAD
+          cp /tmp/Study-Nest.apk Study-Nest.apk
+          git add -f Study-Nest.apk
+          git diff --cached --quiet || git commit -m "Update Study-Nest.apk (build ${{ github.run_number }})"
+          git push origin HEAD:${{ github.ref_name }}
+          gh api -X POST "repos/${{ github.repository }}/pages/builds" || echo "::warning::The APK was saved. It appears on the site after your next upload."

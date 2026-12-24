@@ -1400,6 +1400,10 @@ buildSchool('hum', 'HSS', ['Introduction to Social Sciences','Communication and 
   Object.keys(hum.catalog).forEach(c => { if (!used.has(c)) delete hum.catalog[c]; });
 }
 
+setRealYears('hum', 'law', {
+  1: [['LAW 110','Tort Law'],['LAW 120','Contract Law'],['LAW 130','Constitutional, Local and Administrative Law'],['LAW 140','Remedies in Private Law'],['LAW 150','Human Rights'],['LAW 160','Equity, Trusts and Wills'],['LAW 170','Legal Context and Drafting']],
+  2: [['LAW 210','Land Law'],['LAW 220','Employment and Labour Law'],['LAW 230','Criminal Law'],['LAW 240','Evidence Law'],['LAW 250','Family Law'],['LAW 260','Medical Law and Ethics'],['LAW 270','Conveyancing']]
+});
 /* First year is the same for every programme in Natural Resources and Mines */
 const Y1_SCI = [['MA 110','Mathematics'],['CH 110','Chemistry'],['PH 110','Physics'],['LA 111','Language Skills'],['ED 111','Design'],['CS 110','Computer Science']];
 ['nat','mines'].forEach(sid => SCHOOLS.find(x => x.id === sid).programmes.forEach(p => setRealYears(sid, p.id, {1: Y1_SCI})));
@@ -1485,6 +1489,34 @@ const isSample = c => SAMPLE.has(c.school.id + '|' + c.code);
 const needsTitle = c => !isSample(c) && String(c.name).trim().toUpperCase() === String(c.code).trim().toUpperCase();
 const halfTag = c => (c.school.id === 'bus' && /^[A-Za-z]+\s*15[13]$/.test(c.code)) ? ' · Half course' : '';
 const sampleChip = c => isSample(c) ? '<span class="chip smp">SAMPLE COURSE</span>' : '';
+/* ---------- programmes and course names edited by the admin (stored in Supabase) ---------- */
+const CAT_KEY = 'sn-catalog';
+const catCache = () => { try { return JSON.parse(localStorage.getItem(CAT_KEY) || '[]'); } catch (e) { return []; } };
+const catStore = rows => { try { localStorage.setItem(CAT_KEY, JSON.stringify(rows)); } catch (e) {} };
+function applyProg(o){
+  const s = SCHOOLS.find(x => x.id === o.school_id); if (!s || !s.programmes || !o.years) return;
+  let p = s.programmes.find(x => x.id === o.prog_id);
+  if (!p) { p = {id:o.prog_id, name:o.name, degree:o.degree || '', years:{}, custom:true}; s.programmes.push(p); }
+  const before = Object.values(p.years).flat();
+  p.name = o.name; p.degree = o.degree || ''; p.years = {}; p.names = {};
+  Object.keys(o.years).forEach(y => {
+    p.years[y] = (o.years[y] || []).map(([code, name]) => {
+      s.catalog[code] = name; p.names[code] = name; SAMPLE.delete(s.id + '|' + code);
+      let c = courses.find(x => x.code === code);
+      if (!c) { c = {code, name, lvl:Number(y), school:s}; courses.push(c); s.courses.push([code, name, Number(y)]); }
+      else { c.name = name; const row = c.school.courses.find(r => r[0] === code); if (row) row[1] = name; }
+      return code;
+    });
+  });
+  if (!Object.keys(p.years).length) p.years = {1:[]};
+  /* drop made-up sample courses that no programme uses any more */
+  before.forEach(code => {
+    if (!SAMPLE.has(s.id + '|' + code) || s.programmes.some(q => Object.values(q.years).flat().includes(code))) return;
+    const i = courses.findIndex(c => c.code === code && c.school === s); if (i >= 0) courses.splice(i, 1);
+    const j = s.courses.findIndex(r => r[0] === code); if (j >= 0) s.courses.splice(j, 1);
+  });
+}
+catCache().forEach(applyProg);
 /* In the School of Business every first-year course is shared: BS 110, BEC 110 and so on are the same course with different prefixes. */
 /* Business courses that are the same course under different codes (outside first year) */
 const SHARED_BUS = [['BF 224','BS 224'],['BS 222','HRM 220','BSP 320','BF 220'],['BEC 210','BS 210'],['BF 240','BS 240','HRM 240','BEC 240'],['BF 242','BS 242','HRM 242','BEC 242'],['BF 260','BS 260','HRM 260']];
@@ -2006,7 +2038,7 @@ const VIDEOS = [
  {match:/business communication|communication skills|communication and study/i, items:[['PLpQQipWcxwt-_W3wEm_j7v5DomdXCnzAb','Business communication basics','Playlist'],['PL9t775MRIFAlWSQa2K625QddpzqbGzfBO','Business communication','BBA GDCPTH'],['PLywsDfTiHDf_DBNo6bIWbO0_XxRs3-JFr','Full syllabus lessons','Playlist'],['PLxbzwyOnbv4fl5u6GJ97TqJfDsU0hfXq4','Business English skills','UW'],['PL-aCB6EV0VsceAVXmy4E6BkybK_0wVWI1','Communication at work','Playlist']]},
  {match:/^business law$|commercial law/i, items:[['PLxP0KZzCGFYPpcdJxq9h_7EZ8zm7AIIP2','Business law full course','Playlist'],['PLr0o467TparUUm0Eg_36WmPmLv9UR7ebm','Business law lectures','Nhyira Premium'],['TD1YwE8rCk8','Business law 1','Playlist'],['PLNH3Ylz8k_wwwx932mPXzf5U_SglytD4S','Introductory lectures','Aamer Chaudry']]},
  {match:/company law/i, items:[['PLppTnglmxk1_86x3m3h-wh1mrpkb2-w-Z','Company law lectures','Playlist']]},
- {match:/law of tort/i, items:[['hhp_Ts2CeDc','Nuisance','Law of tort lessons'],['n6lgulpdcQU','Vicarious liability','Law of tort lessons'],['AguDkIDbw68','Defamation, part 1','Law of tort lessons']]},
+ {match:/law of tort|tort law/i, items:[['hhp_Ts2CeDc','Nuisance','Law of tort lessons'],['n6lgulpdcQU','Vicarious liability','Law of tort lessons'],['AguDkIDbw68','Defamation, part 1','Law of tort lessons']]},
  {match:/principles of management|^business management$/i, items:[['PLjQ4PL7czey0tKehKBIcjZl2SWwkAmR61','Principles of management','Playlist'],['PLtehDgHWWPPT23oZk0wYkNeb_xhrX_XCD','Management foundations','Playlist'],['PLrpK1inhO61U6QSQJ50Xo6bSZHcIW87da','Principles of management','Prof. Usha Lenka'],['PL-63L57WrXm_9-gSko_0OSxSSQO9xSn3d','Robbins and Coulter course','Playlist'],['PLFcyuecA8jGr4iuyM0nKAvFRVLWlL_84E','Management basics','Playlist']]},
  {match:/^(principles of )?marketing$/i, items:[['PLGffg9BcRIrARHGdWna3VTovUHfXKihpu','Kotler and Armstrong course','Playlist'],['PL5SvRn1ByFvsC2Gj9UDogVS79NOHgCyEi','Principles of marketing','Playlist'],['PLLLIW4PYFJISS_GUjRYpNET8u4MpSaAiO','Marketing fundamentals','Playlist'],['PLuAz-nxZVHKDpW9Uuh3a0JO4RS7ON0Emw','Marketing lecture series','Learn Marketing'],['PLM8Qw3A7Vufzp6S2dcS7zEGHNr85v5aoQ','Foundations and concepts','Playlist']]},
  {match:/marketing research/i, items:[['PLMM7ZjFcpspVriz5modz7qbvYG7XsJzYc','Marketing research lectures','MKTG2001'],['PLfXtAjqPLWKRjgMrwtTUQLJ2rqpc0UcCw','Marketing research','Playlist']]},
@@ -2497,6 +2529,7 @@ function startBackend(FB){
     if (/^(account|read|help|admin|nest|about)/.test(location.hash.slice(1))) route(true); else refresh();
     syncGate(); startPolling();
   });
+  syncCatalog(FB);
   FB.getConfig().then(c => { S.cfg = c || {}; if (/^account/.test(location.hash.slice(1))) route(true); }).catch(() => {});
   FB.listPapers().then(setPapers).catch(() => { S.error = 'Could not load the paper list. Check your connection.'; })
     .finally(() => { S.loaded = true; refresh(); loadCourseNotes().then(() => { if (/^(notes|course-)/.test(location.hash.slice(1))) refresh(); }); });
@@ -2736,12 +2769,86 @@ async function shrinkPdf(file, say){
 }
 const optionsHtml = (arr, cur) => arr.map(([v,l]) => `<option value="${esc(v)}"${String(v) === String(cur) ? ' selected' : ''}>${esc(l)}</option>`).join('');
 
+/* Admin: rename courses and add programmes. One course per line; a pasted numbered list works. */
+const admP = {school:'bus', prog:''};
+function parseCourses(text, year, prefix, old, taken){
+  const out = []; let n = 0;
+  text.split(/\r?\n/).forEach(raw => {
+    const line = raw.replace(/^\s*(\d{1,2}[.)]|[-•*])\s*/, '').trim(); if (!line) return;
+    const m = line.match(/^([A-Za-z]{2,5})\s?(\d{3,4})\b\s*[-–—:.]?\s*(.*)$/);
+    let code, name;
+    if (m) { code = m[1].toUpperCase() + ' ' + m[2]; name = m[3].trim() || code; }
+    else {
+      name = line;
+      const same = old.find(([c, nm]) => nm.toLowerCase() === name.toLowerCase() && !out.some(r => r[0] === c));
+      if (same) code = same[0];
+      else do { n++; code = prefix + ' ' + year + (n < 10 ? n + '0' : n); } while (taken(code) || out.some(r => r[0] === code));
+    }
+    out.push([code, name]);
+  });
+  return out;
+}
+function admProg(box){
+  const list = SCHOOLS.filter(s => s.programmes), s = list.find(x => x.id === admP.school) || list[0];
+  admP.school = s.id;
+  const p = s.programmes.find(x => x.id === admP.prog);
+  const rows = y => p ? (p.years[y] || []).map(c => [c, (p.names && p.names[c]) || (courses.find(x => x.code === c) || {}).name || c]) : [];
+  const edited = p && catCache().some(r => r.school_id === s.id && r.prog_id === p.id);
+  box.innerHTML = `<form class="panel pad" id="pf">
+    <label class="lbl">School<select id="ps">${list.map(x => `<option value="${x.id}"${x === s ? ' selected' : ''}>${esc(x.name)}</option>`).join('')}</select></label>
+    <label class="lbl">Programme<select id="pp"><option value="">+ Add a new programme</option>${s.programmes.map(x => `<option value="${esc(x.id)}"${x === p ? ' selected' : ''}>${esc(x.name)}</option>`).join('')}</select></label>
+    <label class="lbl">Programme name<input type="text" id="pn" required maxlength="90" value="${esc(p ? p.name : '')}"></label>
+    <label class="lbl">Degree<input type="text" id="pd" maxlength="20" placeholder="BSc, BA, LLB" value="${esc(p ? p.degree : '')}"></label>
+    <p class="small">One course per line, for example <b>BS 420 Advanced Financial Reporting</b>. If you leave out the code, one is made for you.</p>
+    ${p && p.from ? '<p class="small">Years 1 and 2 of this programme are listed under BBA/BAC/MKT.</p>' : ''}
+    ${[1,2,3,4].map(y => `<label class="lbl">Year ${y} courses<textarea id="py${y}" rows="${Math.max(3, rows(y).length + 1)}">${esc(rows(y).map(r => r[0] + ' ' + r[1]).join('\n'))}</textarea></label>`).join('')}
+    <div class="btnrow"><button class="btn pri" type="submit">Save for everyone</button>${edited ? `<button class="btn" type="button" id="px">${p.custom ? 'Delete this programme' : 'Undo my changes'}</button>` : ''}</div>
+    <p class="small" id="pm" role="status"></p></form>`;
+  const msg = t => { $('#pm', box).textContent = t; };
+  $('#ps', box).onchange = e => { admP.school = e.target.value; admP.prog = ''; admProg(box); };
+  $('#pp', box).onchange = e => { admP.prog = e.target.value; admProg(box); };
+  const fail = e => msg(/programmes|relation|schema/i.test(String(e && e.message)) ? 'Not saved. Run programmes.sql in Supabase first.' : 'Not saved. Check your connection and that you are signed in as admin.');
+  $('#pf', box).onsubmit = async e => {
+    e.preventDefault();
+    const name = $('#pn', box).value.trim(); if (!name) return;
+    const id = p ? p.id : 'x' + name.toLowerCase().replace(/[^a-z0-9]/g, '').slice(0, 14) + Date.now().toString(36).slice(-4);
+    const old = [1,2,3,4].flatMap(rows);
+    const prefix = (old.length && old[old.length - 1][0].split(' ')[0]) || (name.replace(/[^A-Za-z]/g, '').slice(0, 3).toUpperCase() || 'CRS');
+    const taken = code => courses.some(c => c.code === code);
+    const years = {}; let all = [];
+    [1,2,3,4].forEach(y => { const r = parseCourses($('#py' + y, box).value, y, prefix, rows(y), taken); if (r.length) years[y] = r; all = all.concat(r.map(x => x[0])); });
+    if (!all.length) return msg('Add at least one course.');
+    const twice = all.find((c, i) => all.indexOf(c) !== i); if (twice) return msg(twice + ' is listed twice.');
+    const row = {school_id:s.id, prog_id:id, name, degree:$('#pd', box).value.trim(), years};
+    msg('Saving…');
+    try { await window.FB.saveProgramme(row); } catch (err) { return fail(err); }
+    catStore([...catCache().filter(r => !(r.school_id === s.id && r.prog_id === id)), row]);
+    applyProg(row); admP.prog = id;
+    try { setPapers(await window.FB.listPapers()); } catch (err) {}
+    admProg(box); $('#pm', box).textContent = 'Saved. Students see it the next time they open the app.';
+  };
+  const x = $('#px', box);
+  if (x) x.onclick = async () => {
+    if (x.dataset.s !== '1') { x.dataset.s = '1'; x.textContent = 'Tap again to confirm'; return; }
+    try { await window.FB.deleteProgramme(s.id, p.id); } catch (err) { return fail(err); }
+    catStore(catCache().filter(r => !(r.school_id === s.id && r.prog_id === p.id))); location.reload();
+  };
+}
+async function syncCatalog(FB){
+  if (!FB.listProgrammes) return;
+  try {
+    const rows = await FB.listProgrammes();
+    if (JSON.stringify(rows) === JSON.stringify(catCache())) return;
+    catStore(rows); rows.forEach(applyProg);
+    setPapers(await FB.listPapers()); refresh();
+  } catch (e) {}
+}
 function adminScreen(app){
   topbar('Admin','Papers, payments and students','#account');
   if (!isAdmin()) { app.innerHTML = '<div class="empty">Admin only. Sign in with the admin account on the Account page.</div>'; return; }
   app.innerHTML = '<div class="views" id="atabs"></div><div id="abody"></div>';
-  viewSwitch($('#atabs'), [['add','Add papers'],['inbox','Inbox' + (S.adminUnread ? ' (' + S.adminUnread + ')' : '')],['pay','Payments'],['stu','Students'],['adm','Admins'],['rep','Reports'],['set','Settings'],['tidy','Tidy up']], adm.tab, v => { adm.tab = v; adminScreen(app); });
-  ({add:admAdd, inbox:admInbox, pay:admPay, stu:admStu, adm:admAdmins, rep:admReports, set:admSet, tidy:admTidy}[adm.tab] || admAdd)($('#abody'));
+  viewSwitch($('#atabs'), [['add','Add papers'],['inbox','Inbox' + (S.adminUnread ? ' (' + S.adminUnread + ')' : '')],['pay','Payments'],['stu','Students'],['adm','Admins'],['rep','Reports'],['prog','Programmes'],['set','Settings'],['tidy','Tidy up']], adm.tab, v => { adm.tab = v; adminScreen(app); });
+  ({prog:admProg, add:admAdd, inbox:admInbox, pay:admPay, stu:admStu, adm:admAdmins, rep:admReports, set:admSet, tidy:admTidy}[adm.tab] || admAdd)($('#abody'));
 }
 function groupedCourses(cl, cur){
   const sc = SCHOOLS.find(x => x.id === cl[0].school.id), byCode = new Map(cl.map(c => [c.code, c])), used = new Set(), out = [];
@@ -4032,6 +4139,9 @@ if (window.FB === undefined) {
         async resolveReport(id, remove){ ok(await sb.rpc('resolve_report', {p_report:id, p_remove:!!remove})); },
         async myMessages(uid){ return ok(await sb.from('messages').select('*').eq('user_id', uid).order('created_at', {ascending:true})).map(msgRow); },
         async sendMessage(m){ ok(await sb.from('messages').insert({user_id:m.uid, email:m.email, body:m.body, topic:m.topic || '', from_admin:!!m.fromAdmin})); },
+        async listProgrammes(){ return ok(await sb.from('programmes').select('school_id,prog_id,name,degree,years').order('school_id').order('prog_id')); },
+        async saveProgramme(p){ ok(await sb.from('programmes').upsert({...p, updated_at:new Date().toISOString()})); },
+        async deleteProgramme(s, p){ ok(await sb.from('programmes').delete().eq('school_id', s).eq('prog_id', p)); },
         async listNotices(){ return ok(await sb.from('notices').select('*').order('created_at', {ascending:false}).limit(40)); },
         async addNotice(n){ ok(await sb.from('notices').insert(n)); },
         async deleteNotice(id){ ok(await sb.from('notices').delete().eq('id', id)); },
@@ -4341,6 +4451,27 @@ html:root body main#app#app#app .hsearch button{background:transparent!important
 /* rainbow water edge */
 html body main#app#app#app :is(.quicks a,.nestfeat,.hero,.hsearch)::after{content:""!important;display:block!important;position:absolute;inset:0;padding:1.5px;border-radius:inherit;pointer-events:none;z-index:3;background:var(--lens-iridescence)!important;width:auto;height:auto;border:0;transform:none;
   -webkit-mask:linear-gradient(#000 0 0) content-box,linear-gradient(#000 0 0);mask:linear-gradient(#000 0 0) content-box,linear-gradient(#000 0 0);-webkit-mask-composite:xor;mask-composite:exclude}
+
+/* glass on Nest, Papers, school photos and totals */
+html:root body main#app#app#app :is(.panel.prof,.ncard,.ncard.c1,.ncard.c2,#nrl .row-item,.rules,.stats){position:relative;background:transparent!important;background-image:none!important;border:1px solid var(--glass-rim)!important;border-radius:26px!important;isolation:isolate;
+  box-shadow:inset 0 1px 0 var(--glass-specular-top),inset 0 -1px 0 var(--glass-specular-bottom),inset 1px 0 0 var(--glass-specular-side),inset -1px 0 0 var(--glass-specular-side)!important}
+html:root body main#app#app#app #nrl{background:transparent!important;border:0!important;box-shadow:none!important;padding:0!important;overflow:visible}
+html:root body main#app#app#app .stats{overflow:hidden;padding:4px!important}
+html:root body main#app#app#app .stats .stat{background:transparent!important;background-image:none!important;border:0!important;box-shadow:none!important;border-radius:0!important}
+html:root body main#app#app#app .stats .stat+.stat{border-left:1px solid var(--card-border)!important}
+html:root body main#app#app#app input#q{background:transparent!important;border:1px solid var(--glass-rim)!important;border-radius:9999px!important;box-shadow:inset 0 1px 0 var(--glass-specular-top),inset 0 -1px 0 var(--glass-specular-bottom)!important}
+html:root body main#app#app#app #vw{position:relative;display:flex;gap:2px;padding:4px!important;background:transparent!important;border:1px solid var(--glass-rim)!important;border-radius:9999px!important;overflow:hidden;isolation:isolate;box-shadow:inset 0 1px 0 var(--glass-specular-top),inset 0 -1px 0 var(--glass-specular-bottom)!important}
+html:root body main#app#app#app :is(#vw,.yrs) button{position:relative;z-index:1;flex:1;background:transparent!important;background-image:none!important;border:0!important;box-shadow:none!important;border-radius:9999px!important;color:var(--fg)!important}
+html:root body main#app#app#app :is(#vw,.yrs) button[aria-pressed="true"]{font-weight:800!important}
+html:root[data-theme="light"] body main#app#app#app :is(#vw,.yrs) button[aria-pressed="true"]{color:#08261B!important}
+html:root body main#app#app#app :is(.sch,.ptile,.scard){border:1px solid var(--glass-rim)!important;border-radius:26px!important;overflow:hidden;position:relative}
+/* rainbow water edge */
+html body main#app#app#app :is(.panel.prof,.ncard,#nrl .row-item,.rules,.stats)::after,html body main#app#app#app :is(.sch,.ptile,.scard)::before{content:""!important;display:block!important;position:absolute;inset:0;width:auto!important;height:auto!important;margin:0!important;padding:1.5px;border:0!important;border-radius:inherit;pointer-events:none;z-index:3;transform:none!important;opacity:1!important;background:var(--lens-iridescence)!important;
+  -webkit-mask:linear-gradient(#000 0 0) content-box,linear-gradient(#000 0 0);mask:linear-gradient(#000 0 0) content-box,linear-gradient(#000 0 0);-webkit-mask-composite:xor;mask-composite:exclude}
+/* admin programme editor */
+html body main#app#app #pf label.lbl{display:block;margin:0 0 12px}
+html body main#app#app #pf :is(input,select,textarea){display:block;width:100%!important;box-sizing:border-box;margin-top:6px;font-size:16px}
+html body main#app#app #pf textarea{border-radius:16px!important;padding:10px 12px!important;line-height:1.5;font-family:inherit;resize:vertical}
 </style>
 <script id="install-app">(function(){
   var k=installKind(); if(!k) return;   /* already in the app, or on a computer */
@@ -4396,32 +4527,34 @@ html body main#app#app#app :is(.quicks a,.nestfeat,.hero,.hsearch)::after{conten
     const at=(px,sx,sy)=>'translate3d('+px+'px,0,0) scale('+sx+','+sy+')';
     l.animate([{transform:at(p.x,1,1),width:p.w+'px'},{transform:at(p.x+(x-p.x)*.55,1.16,.92),width:(p.w+(w-p.w)*.55)+'px',offset:.4},{transform:at(x,1,1),width:w+'px'}],{duration:420,easing:EASE});
   }
-  const years=()=>app.querySelector('.yrs');
-  function sync(instant){ place(dock,'dock','a[aria-current="page"]',instant); place(years(),'yrs','a[aria-selected="true"]',instant); }
+  const SEG='.yrs,#vw', ON='a[aria-selected="true"],button[aria-pressed="true"]';
+  const segs=()=>[...app.querySelectorAll(SEG)], keyOf=b=>b===dock?'dock':(b.id||'yrs');
+  function sync(instant){ place(dock,'dock','a[aria-current="page"]',instant); segs().forEach(b=>place(b,keyOf(b),ON,instant)); }
   let q=0; const soon=()=>{ if(!q) q=requestAnimationFrame(()=>{ q=0; sync(false); }); };
   new MutationObserver(soon).observe(dock,{subtree:true,attributes:true,attributeFilter:['aria-current']});
-  new MutationObserver(()=>{ const y=years(); if(y){ if(!y.querySelector(':scope>.nav-water-lens')){ const p=last.yrs; if(p){ const l=lensOf(y); l.style.width=p.w+'px'; l.style.transform='translate3d('+p.x+'px,0,0)'; } soon(); } } else delete last.yrs; }).observe(app,{childList:true});
+  new MutationObserver(()=>{ let fresh=false; segs().forEach(b=>{ if(b.querySelector(':scope>.nav-water-lens')||!b.querySelector(ON)) return; const p=last[keyOf(b)], l=lensOf(b); if(p){ l.style.width=p.w+'px'; l.style.transform='translate3d('+p.x+'px,0,0)'; } fresh=true; }); if(fresh) soon(); }).observe(app,{childList:true,subtree:true});
+  app.addEventListener('click',e=>{ if(e.target.closest(SEG)) soon(); });
   const redo=()=>requestAnimationFrame(()=>sync(true));
   addEventListener('resize',redo); addEventListener('load',redo); if(document.fonts) document.fonts.ready.then(redo);
   if(window.ResizeObserver) new ResizeObserver(redo).observe(dock);
 
   /* drag the droplet across the tabs or years, release to snap */
   let d=null, eat=0;
-  addEventListener('pointerdown',e=>{ const box=e.target.closest&&e.target.closest('#dock,#app .yrs'); if(box&&!e.button) d={box,x:e.clientX,id:e.pointerId,on:false}; });
+  addEventListener('pointerdown',e=>{ const box=e.target.closest&&e.target.closest('#dock,#app .yrs,#vw'); if(box&&!e.button) d={box,x:e.clientX,id:e.pointerId,on:false}; });
   addEventListener('pointermove',e=>{
     if(!d||e.pointerId!==d.id) return;
     if(!d.on){ if(Math.abs(e.clientX-d.x)<10) return; d.on=true; try{ d.box.setPointerCapture(d.id); }catch(_){} }
     const l=lensOf(d.box), r=d.box.getBoundingClientRect(), w=l.offsetWidth, x=Math.max(4,Math.min(r.width-w-6,e.clientX-r.left-w/2));
-    l.getAnimations().forEach(a=>a.cancel()); l.style.transform='translate3d('+x+'px,0,0) scale(1.1,.95)'; last[d.box===dock?'dock':'yrs']={x,w};
+    l.getAnimations().forEach(a=>a.cancel()); l.style.transform='translate3d('+x+'px,0,0) scale(1.1,.95)'; last[keyOf(d.box)]={x,w};
   });
   function end(e){
     if(!d||e.pointerId!==d.id) return; const {box,on}=d; d=null; if(!on) return;
     const dist=a=>{ const r=a.getBoundingClientRect(); return Math.abs(e.clientX-(r.left+r.width/2)); };
-    const best=[...box.querySelectorAll('a')].sort((a,b)=>dist(a)-dist(b))[0];
+    const best=[...box.querySelectorAll('a,button')].sort((a,b)=>dist(a)-dist(b))[0];
     eat=0; if(best){ best.click(); } eat=Date.now()+350; soon();
   }
   addEventListener('pointerup',end); addEventListener('pointercancel',end);
-  addEventListener('click',e=>{ if(e.isTrusted&&Date.now()<eat&&e.target.closest('#dock,#app .yrs')){ e.preventDefault(); e.stopPropagation(); } },true);
+  addEventListener('click',e=>{ if(e.isTrusted&&Date.now()<eat&&e.target.closest('#dock,#app .yrs,#vw')){ e.preventDefault(); e.stopPropagation(); } },true);
 
   /* short slide-in when you move to another page (not when data refreshes) */
   addEventListener('hashchange',()=>{ if(still.matches||!app.animate) return; app.animate([{opacity:.4,transform:'translate3d(0,8px,0)'},{opacity:1,transform:'translate3d(0,0,0)'}],{duration:180,easing:'cubic-bezier(0.22,1,0.36,1)'}); });
